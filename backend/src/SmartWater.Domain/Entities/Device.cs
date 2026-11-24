@@ -1,0 +1,93 @@
+using SmartWater.Domain.Enums;
+
+namespace SmartWater.Domain.Entities;
+
+public class Device
+{
+    public Guid Id { get; private set; }
+
+    public string HardwareId { get; private set; } = string.Empty;
+
+    public string Name { get; private set; } = string.Empty;
+
+    public string? FirmwareVersion { get; private set; }
+
+    public DeviceStatus Status { get; private set; }
+
+    public DateTimeOffset? LastSeenAt { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    private Device()
+    {
+    }
+
+    private Device(
+        string hardwareId,
+        string name,
+        DateTimeOffset createdAt)
+    {
+        Id = Guid.NewGuid();
+
+        HardwareId = ValidateRequiredString(
+            hardwareId,
+            nameof(hardwareId));
+
+        Name = ValidateRequiredString(
+            name,
+            nameof(name));
+
+        CreatedAt = createdAt;
+        Status = DeviceStatus.Offline;
+    }
+
+    public static Device Register(
+        string hardwareId,
+        string name,
+        DateTimeOffset createdAt)
+    {
+        return new Device(hardwareId, name, createdAt);
+    }
+
+    public void UpdateName(string name)
+    {
+        Name = ValidateRequiredString(name, nameof(name));
+    }
+
+    public void MarkSeen(
+        DateTimeOffset seenAt,
+        string? firmwareVersion = null)
+    {
+        if (LastSeenAt.HasValue && seenAt < LastSeenAt.Value)
+        {
+            throw new InvalidOperationException(
+                "The last-seen timestamp cannot move backwards.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(firmwareVersion))
+            FirmwareVersion = firmwareVersion.Trim();
+     
+
+        LastSeenAt = seenAt;
+        Status = DeviceStatus.Online;
+    }
+
+    public void MarkOffline()
+    {
+        Status = DeviceStatus.Offline;
+    }
+
+    private static string ValidateRequiredString(
+        string value,
+        string parameterName)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException(
+                "Value cannot be empty.",
+                parameterName);
+        }
+
+        return value.Trim();
+    }
+}
