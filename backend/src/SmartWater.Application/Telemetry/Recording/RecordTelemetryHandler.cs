@@ -1,8 +1,3 @@
-using ConduitR.Abstractions;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
-using SmartWater.Application.Abstractions.Persistence;
-using SmartWater.Domain.Models;
 
 namespace SmartWater.Application.Telemetry.Recording;
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartWater.Application.Abstractions.Persistence;
+using SmartWater.Application.Models;
 using SmartWater.Domain.Entities;
 using SmartWater.Domain.Models;
 
@@ -16,6 +17,7 @@ public sealed class TestApplicationDbContext
 
     public DbSet<FlowMeasurement> FlowMeasurements => Set<FlowMeasurement>();
 
+    public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
     public TestApplicationDbContext(
         DbContextOptions<TestApplicationDbContext> options)
         : base(options)
@@ -98,6 +100,34 @@ public sealed class TestApplicationDbContext
                 x.ZoneId,
                 x.MeasuredAt
             });
+        });
+    
+       
+        modelBuilder.Entity<ProcessedMessage>(entity =>
+        {
+            entity.HasKey(x => x.MessageId);
+
+            entity.Property(x => x.DeviceId)
+                .IsRequired();
+
+            entity.Property(x => x.ZoneId)
+                .IsRequired();
+
+            entity.Property(x => x.MessageType)
+                .IsRequired();
+
+            entity.Property(x => x.ProcessedAt)
+                .IsRequired();
+
+            entity.HasOne<Device>()
+                .WithMany()
+                .HasForeignKey(x => x.DeviceId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<Zone>()
+                .WithMany()
+                .HasForeignKey(x => x.ZoneId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

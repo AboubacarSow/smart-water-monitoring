@@ -60,3 +60,4 @@ public sealed class Valve
         LastReportedAt = reportedAt;
     }
 }
+

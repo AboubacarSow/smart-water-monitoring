@@ -19,6 +19,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IApplicationDbContext>(provider =>
             provider.GetRequiredService<ApplicationDbContext>());
 
+         services.AddSingleton<
+            IDatabaseExceptionClassifier,
+            PostgreSqlExceptionClassifier>();
+
         return services;
     }
 }

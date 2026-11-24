@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using SmartWater.Application.LeakEvents.Recording;
+using SmartWater.Application.Models;
 using SmartWater.Domain.Entities;
 using SmartWater.Domain.Models;
 
@@ -17,6 +19,9 @@ public interface IApplicationDbContext
     DbSet<ValveCommand> ValveCommands { get; }
 
     DbSet<FlowMeasurement> FlowMeasurements { get; }
+
+
+    DbSet<ProcessedMessage> ProcessedMessages { get; }
 
     Task<int> SaveChangesAsync(
         CancellationToken cancellationToken = default);

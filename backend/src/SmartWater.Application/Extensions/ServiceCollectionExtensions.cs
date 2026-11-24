@@ -19,6 +19,8 @@ public static class ServiceCollectionExtensions
             options.PublishStrategy = PublishStrategy.Parallel;
         });
 
+       
+
         services.AddSingleton(TimeProvider.System);
         
         return services;

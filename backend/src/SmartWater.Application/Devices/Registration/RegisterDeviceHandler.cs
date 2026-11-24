@@ -1,8 +1,4 @@
-using ConduitR.Abstractions;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
-using SmartWater.Application.Abstractions.Persistence;
-using SmartWater.Domain.Entities;
+
 
 namespace SmartWater.Application.Devices.Registration;
 

@@ -1,0 +1,146 @@
+using ConduitR;
+using SmartWater.Application.Models;
+using SmartWater.Domain.Enums;
+
+namespace SmartWater.Application.LeakEvents.Recording;
+
+public sealed record RecordLeakEventCommand(
+    Guid MessageId,
+    string DeviceHardwareId,
+    string ZoneHardwareId,
+    LeakDetectionSource DetectionSource,
+    LeakSeverity Severity,
+    DateTimeOffset DetectedAt
+) : IRequest<RecordLeakEventResult>;
+
+public sealed record RecordLeakEventResult(
+    LeakEventRecordingStatus Status);
+
+public enum LeakEventRecordingStatus
+{
+    Recorded,
+    Duplicate,
+    DeviceNotRegistered,
+    ZoneNotRegistered
+}
+
+
+
+public sealed class RecordLeakEventCommandValidator
+    : AbstractValidator<RecordLeakEventCommand>
+{
+    public RecordLeakEventCommandValidator()
+    {
+        RuleFor(x => x.MessageId)
+            .NotEmpty();
+
+        RuleFor(x => x.DeviceHardwareId)
+            .NotEmpty()
+            .MaximumLength(100);
+
+        RuleFor(x => x.ZoneHardwareId)
+            .NotEmpty()
+            .MaximumLength(100);
+
+        RuleFor(x => x.DetectionSource)
+            .IsInEnum();
+
+        RuleFor(x => x.Severity)
+            .IsInEnum();
+
+        RuleFor(x => x.DetectedAt)
+            .NotEmpty();
+    }
+}
+
+public sealed class RecordLeakEventHandler
+    : IRequestHandler<RecordLeakEventCommand, RecordLeakEventResult>
+{
+    private readonly IApplicationDbContext _dbContext;
+    private readonly IDatabaseExceptionClassifier _exceptionClassifier;
+    private readonly TimeProvider _timeProvider;
+
+    public RecordLeakEventHandler(
+        IApplicationDbContext dbContext,
+        IDatabaseExceptionClassifier exceptionClassifier,
+        TimeProvider timeProvider)
+    {
+        _dbContext = dbContext;
+        _exceptionClassifier = exceptionClassifier;
+        _timeProvider = timeProvider;
+    }
+
+    public async ValueTask<RecordLeakEventResult> Handle(
+        RecordLeakEventCommand request,
+        CancellationToken cancellationToken)
+    {
+        var alreadyProcessed = await _dbContext
+            .ProcessedMessages
+            .AnyAsync(
+                x => x.MessageId == request.MessageId,
+                cancellationToken);
+
+        if (alreadyProcessed)
+        {
+            return new RecordLeakEventResult(
+                LeakEventRecordingStatus.Duplicate);
+        }
+
+        var device = await _dbContext.Devices
+            .FirstOrDefaultAsync(
+                x => x.HardwareId == request.DeviceHardwareId,
+                cancellationToken);
+
+        if (device is null)
+        {
+            return new RecordLeakEventResult(
+                LeakEventRecordingStatus.DeviceNotRegistered);
+        }
+
+        var zone = await _dbContext.Zones
+            .FirstOrDefaultAsync(
+                x => x.DeviceId == device.Id &&
+                     x.HardwareZoneId == request.ZoneHardwareId,
+                cancellationToken);
+
+        if (zone is null)
+        {
+            return new RecordLeakEventResult(
+                LeakEventRecordingStatus.ZoneNotRegistered);
+        }
+
+        var leakEvent = LeakEvent.Detect(
+            device.Id,
+            zone.Id,
+            request.DetectionSource,
+            request.Severity,
+            request.DetectedAt);
+
+      
+        var processedMessage = ProcessedMessage.Create(
+            request.MessageId,
+            device.Id,
+            zone.Id,
+            ProcessedMessageTypes.LeakEvent,
+            _timeProvider.GetUtcNow());
+
+        _dbContext.LeakEvents.Add(leakEvent);
+        _dbContext.ProcessedMessages.Add(processedMessage);
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (_exceptionClassifier.IsUniqueConstraintViolation(
+                exception,
+                "PK_ProcessedMessages"))
+        {
+            return new RecordLeakEventResult(
+                LeakEventRecordingStatus.Duplicate);
+        }
+
+        return new RecordLeakEventResult(
+            LeakEventRecordingStatus.Recorded);
+    }
+}

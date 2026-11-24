@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SmartWater.Application.Abstractions.Persistence;
+using SmartWater.Application.LeakEvents.Recording;
+using SmartWater.Application.Models;
 using SmartWater.Domain.Entities;
 using SmartWater.Domain.Models;
 
@@ -14,6 +16,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<ValveCommand> ValveCommands => Set<ValveCommand>();
     public DbSet<FlowMeasurement> FlowMeasurements => Set<FlowMeasurement>();
 
+    public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
         : base(options)

@@ -5,8 +5,11 @@ using Microsoft.Extensions.Options;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartWater.Application.LeakEvents.Recording;
 using SmartWater.Application.Messaging.Contracts;
 using SmartWater.Application.Telemetry.Recording;
+using SmartWater.Application.ValveStates.Recording;
+using SmartWater.Domain.Enums;
 
 namespace SmartWater.Api.Messaging;
 
@@ -154,6 +157,18 @@ public sealed class MqttBackgroundService : BackgroundService
         }
     }
 
+    public override async Task StopAsync(
+        CancellationToken cancellationToken)
+    {
+        if (_client.IsConnected)
+        {
+            await _client.DisconnectAsync(
+                cancellationToken: cancellationToken);
+        }
+
+        await base.StopAsync(cancellationToken);
+    }
+
     private async Task HandleMessageAsync(
     MqttApplicationMessageReceivedEventArgs args)
     {
@@ -168,69 +183,43 @@ public sealed class MqttBackgroundService : BackgroundService
             if (segments.Length != 5 ||
                 segments[0] != "smartwater" ||
                 segments[1] != "v1" ||
-                segments[2] != "devices" ||
-                segments[4] != "telemetry")
+                segments[2] != "devices")
             {
                 _logger.LogWarning(
-                    "Unexpected MQTT telemetry topic: {Topic}",
+                    "Unexpected MQTT topic: {Topic}",
                     topic);
 
                 return;
             }
 
-            var telemetry =
-                JsonSerializer.Deserialize<DeviceTelemetryMessage>(
-                    payload,
-                    JsonOptions);
+            var topicDeviceId = segments[3];
 
-            if (telemetry is null)
+            switch (segments[4])
             {
-                _logger.LogWarning(
-                    "Empty telemetry payload received from {Topic}",
-                    topic);
+                case "telemetry":
+                    await HandleTelemetryAsync(topicDeviceId, payload);
+                    break;
 
-                return;
+                case "state":
+                    await HandleDeviceStateAsync(topicDeviceId, payload);
+                    break;
+                
+                case "events":
+                    await HandleDeviceEventAsync(topicDeviceId, payload);
+                    break;
+
+                default:
+                    _logger.LogWarning(
+                        "Unsupported MQTT message type on topic: {Topic}",
+                        topic);
+                    break;
             }
-
-            // The device identifier in the topic and payload
-            // must identify the same device.
-            if (!string.Equals(
-                    segments[3],
-                    telemetry.DeviceId,
-                    StringComparison.Ordinal))
-            {
-                _logger.LogWarning(
-                    "MQTT topic and payload device identifiers do not match.");
-
-                return;
-            }
-
-            using var scope = _scopeFactory.CreateScope();
-
-            var mediator = scope.ServiceProvider
-                .GetRequiredService<IMediator>();
-
-            var command = new RecordTelemetryCommand(
-                telemetry.MessageId,
-                telemetry.DeviceId,
-                telemetry.ZoneId,
-                telemetry.Measurements.FlowRateLitersPerMinute,
-                telemetry.Measurements.TotalVolumeLiters,
-                telemetry.OccurredAt);
-
-            var result = await mediator.Send(command);
-
-            _logger.LogInformation(
-                "Telemetry processed. Device: {DeviceId}, Zone: {ZoneId}, Status: {Status}",
-                telemetry.DeviceId,
-                telemetry.ZoneId,
-                result.Status);
         }
         catch (JsonException exception)
         {
             _logger.LogWarning(
                 exception,
-                "Invalid telemetry JSON received on {Topic}",
+                "Invalid MQTT JSON received on {Topic}",
                 topic);
         }
         catch (Exception exception)
@@ -242,21 +231,245 @@ public sealed class MqttBackgroundService : BackgroundService
         }
     }
 
-    public override async Task StopAsync(
-        CancellationToken cancellationToken)
-    {
-        if (_client.IsConnected)
-        {
-            await _client.DisconnectAsync(
-                cancellationToken: cancellationToken);
-        }
 
-        await base.StopAsync(cancellationToken);
-    }
 
     public override void Dispose()
     {
         _client.Dispose();
         base.Dispose();
+    }
+
+
+    private async Task HandleTelemetryAsync(
+    string topicDeviceId,
+    string payload)
+    {
+        var telemetry =
+            JsonSerializer.Deserialize<DeviceTelemetryMessage>(
+                payload,
+                JsonOptions);
+
+        if (telemetry is null)
+        {
+            _logger.LogWarning("Empty telemetry payload received.");
+            return;
+        }
+
+        if (telemetry.SchemaVersion != 1 ||
+            telemetry.MessageId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(telemetry.DeviceId) ||
+            string.IsNullOrWhiteSpace(telemetry.ZoneId) ||
+            telemetry.Measurements is null)
+        {
+            _logger.LogWarning(
+                "Invalid telemetry message received from {DeviceId}",
+                topicDeviceId);
+            return;
+        }
+
+        if (!string.Equals(
+                topicDeviceId,
+                telemetry.DeviceId,
+                StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "MQTT topic and telemetry payload device identifiers do not match.");
+            return;
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+
+        var mediator = scope.ServiceProvider
+            .GetRequiredService<IMediator>();
+
+        var command = new RecordTelemetryCommand(
+            telemetry.MessageId,
+            telemetry.DeviceId,
+            telemetry.ZoneId,
+            telemetry.Measurements.FlowRateLitersPerMinute,
+            telemetry.Measurements.TotalVolumeLiters,
+            telemetry.OccurredAt);
+
+        var result = await mediator.Send(command);
+
+        _logger.LogInformation(
+            "Telemetry processed. Device: {DeviceId}, Zone: {ZoneId}, Status: {Status}",
+            telemetry.DeviceId,
+            telemetry.ZoneId,
+            result.Status);
+    }
+
+    private async Task HandleDeviceStateAsync(
+    string topicDeviceId,
+    string payload)
+    {
+        var stateMessage =
+            JsonSerializer.Deserialize<DeviceStateMessage>(
+                payload,
+                JsonOptions);
+
+        if (stateMessage is null)
+        {
+            _logger.LogWarning("Empty device state payload received.");
+            return;
+        }
+
+        if (stateMessage.SchemaVersion != 1 ||
+            stateMessage.MessageId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(stateMessage.DeviceId) ||
+            string.IsNullOrWhiteSpace(stateMessage.ZoneId) ||
+            stateMessage.OccurredAt == default)
+        {
+            _logger.LogWarning(
+                "Invalid device state message received from {DeviceId}",
+                topicDeviceId);
+            return;
+        }
+
+        if (!string.Equals(
+                topicDeviceId,
+                stateMessage.DeviceId,
+                StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "MQTT topic and state payload device identifiers do not match.");
+            return;
+        }
+
+        if (!Enum.TryParse<ValveState>(
+                stateMessage.ValveState,
+                ignoreCase: true,
+                out var reportedState) ||
+            reportedState is not ValveState.Open and not ValveState.Closed)
+        {
+            _logger.LogWarning(
+                "Invalid valve state '{ValveState}' received from {DeviceId}",
+                stateMessage.ValveState,
+                stateMessage.DeviceId);
+            return;
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+
+        var mediator = scope.ServiceProvider
+            .GetRequiredService<IMediator>();
+
+        var command = new RecordDeviceStateCommand(
+            stateMessage.MessageId,
+            stateMessage.DeviceId,
+            stateMessage.ZoneId,
+            reportedState,
+            stateMessage.OccurredAt);
+
+        var result = await mediator.Send(command);
+
+        _logger.LogInformation(
+            "Device state processed. Device: {DeviceId}, Zone: {ZoneId}, State: {State}, Status: {Status}",
+            stateMessage.DeviceId,
+            stateMessage.ZoneId,
+            reportedState,
+            result.Status);
+    }
+
+    private async Task HandleDeviceEventAsync(
+    string topicDeviceId,
+    string payload)
+    {
+        var eventMessage = JsonSerializer.Deserialize<DeviceEventMessage>(
+            payload,
+            JsonOptions);
+
+        if (eventMessage is null)
+        {
+            _logger.LogWarning(
+                "Received an empty device event message.");
+            return;
+        }
+
+        if (eventMessage.SchemaVersion != 1 ||
+            eventMessage.MessageId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(eventMessage.DeviceId) ||
+            string.IsNullOrWhiteSpace(eventMessage.ZoneId) ||
+            eventMessage.OccurredAt == default)
+        {
+            _logger.LogWarning(
+                "Invalid device event message received from {DeviceId}.",
+                topicDeviceId);
+            return;
+        }
+
+        if (!string.Equals(
+            topicDeviceId,
+            eventMessage.DeviceId,
+            StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "Device ID mismatch. Topic: {TopicDeviceId}, Payload: {PayloadDeviceId}.",
+                topicDeviceId,
+                eventMessage.DeviceId);
+            return;
+        }
+
+        // This handler currently supports leak detection events only.
+        if (!string.Equals(
+            eventMessage.EventType,
+            "LeakDetected",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning(
+                "Unsupported device event type: {EventType}.",
+                eventMessage.EventType);
+            return;
+        }
+
+        if (!Enum.TryParse<LeakDetectionSource>(
+                eventMessage.Source,
+                true,
+                out var detectionSource) ||
+            !Enum.IsDefined(detectionSource))
+        {
+            _logger.LogWarning(
+                "Invalid leak detection source: {Source}.",
+                eventMessage.Source);
+            return;
+        }
+
+        if (!Enum.TryParse<LeakSeverity>(
+                eventMessage.Severity,
+                true,
+                out var severity) ||
+            !Enum.IsDefined(severity))
+        {
+            _logger.LogWarning(
+                "Invalid leak severity: {Severity}.",
+                eventMessage.Severity);
+            return;
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+
+        var mediator = scope.ServiceProvider
+            .GetRequiredService<IMediator>();
+
+        var command = new RecordLeakEventCommand(
+            eventMessage.MessageId,
+            eventMessage.DeviceId,
+            eventMessage.ZoneId,
+            detectionSource,
+            severity,
+            eventMessage.OccurredAt);
+
+        var result = await mediator.Send(
+            command,
+            CancellationToken.None);
+
+        _logger.LogInformation(
+            "Leak event processed. Device: {DeviceId}, Zone: {ZoneId}, " +
+            "Source: {Source}, Severity: {Severity}, Status: {Status}",
+            eventMessage.DeviceId,
+            eventMessage.ZoneId,
+            detectionSource,
+            severity,
+            result.Status);
     }
 }
