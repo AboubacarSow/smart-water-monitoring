@@ -110,8 +110,6 @@ public sealed class TestApplicationDbContext
             entity.Property(x => x.DeviceId)
                 .IsRequired();
 
-            entity.Property(x => x.ZoneId)
-                .IsRequired();
 
             entity.Property(x => x.MessageType)
                 .IsRequired();

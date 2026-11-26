@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartWater.Application.Devices.Availability;
 using SmartWater.Application.LeakEvents.Recording;
 using SmartWater.Application.Messaging.Contracts;
 using SmartWater.Application.Telemetry.Recording;
@@ -203,10 +204,15 @@ public sealed class MqttBackgroundService : BackgroundService
                 case "state":
                     await HandleDeviceStateAsync(topicDeviceId, payload);
                     break;
-                
+
                 case "events":
                     await HandleDeviceEventAsync(topicDeviceId, payload);
                     break;
+                
+                case "availability":
+                    await HandleDeviceAvailabilityAsync(topicDeviceId, payload);
+                    break;
+
 
                 default:
                     _logger.LogWarning(
@@ -296,6 +302,73 @@ public sealed class MqttBackgroundService : BackgroundService
             "Telemetry processed. Device: {DeviceId}, Zone: {ZoneId}, Status: {Status}",
             telemetry.DeviceId,
             telemetry.ZoneId,
+            result.Status);
+    }
+
+    private async Task HandleDeviceAvailabilityAsync(
+    string topicDeviceId,
+    string payload)
+    {
+        var message = JsonSerializer.Deserialize<DeviceAvailabilityMessage>(
+            payload,
+            JsonOptions);
+
+        if (message is null ||
+            message.SchemaVersion != 1 ||
+            message.MessageId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(message.DeviceId) ||
+            message.OccurredAt == default ||
+            string.IsNullOrWhiteSpace(message.Status))
+        {
+            _logger.LogWarning("Invalid device availability message.");
+            return;
+        }
+
+        if (!string.Equals(
+            topicDeviceId,
+            message.DeviceId,
+            StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "Device ID mismatch. Topic: {TopicDeviceId}, Payload: {PayloadDeviceId}.",
+                topicDeviceId,
+                message.DeviceId);
+            return;
+        }
+
+        if (!Enum.TryParse<DeviceStatus>(
+                message.Status,
+                true,
+                out var status) ||
+            !Enum.IsDefined(status) ||
+            status == DeviceStatus.Unknown)
+        {
+            _logger.LogWarning(
+                "Invalid device availability status: {Status}.",
+                message.Status);
+            return;
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+
+        var mediator = scope.ServiceProvider
+            .GetRequiredService<IMediator>();
+
+        var command = new RecordAvailabilityCommand(
+            message.DeviceId,
+            message.MessageId,
+            message.OccurredAt,
+            status);
+
+        var result = await mediator.Send(
+            command,
+            CancellationToken.None);
+
+        _logger.LogInformation(
+            "Device availability processed. Device: {DeviceId}, " +
+            "Status: {DeviceStatus}, Result: {Result}",
+            message.DeviceId,
+            status,
             result.Status);
     }
 

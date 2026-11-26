@@ -11,14 +11,11 @@ public class ProcessedMessageConfiguration : IEntityTypeConfiguration<ProcessedM
     {
         builder.ToTable("ProcessedMessages");
 
-        builder.HasKey(x=>x.MessageId);
+        builder.HasKey(x => x.MessageId);
         builder.Property(x => x.MessageId)
             .ValueGeneratedNever();
 
         builder.Property(x => x.DeviceId)
-            .IsRequired();
-        
-        builder.Property(x => x.ZoneId)
             .IsRequired();
 
         builder.Property(x => x.MessageType)
@@ -33,6 +30,16 @@ public class ProcessedMessageConfiguration : IEntityTypeConfiguration<ProcessedM
             .HasForeignKey(x => x.DeviceId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(x => new { x.DeviceId, x.MessageType });
+        builder.HasOne<Zone>()
+            .WithMany()
+            .HasForeignKey(x => x.ZoneId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => new { 
+            x.DeviceId,
+            x.ZoneId, 
+            x.MessageType 
+            });
     }
 }

@@ -15,6 +15,7 @@ public class Device
     public DeviceStatus Status { get; private set; }
 
     public DateTimeOffset? LastSeenAt { get; private set; }
+    public DateTimeOffset? LastAvailabilityReportedAt { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -58,10 +59,11 @@ public class Device
         DateTimeOffset seenAt,
         string? firmwareVersion = null)
     {
-        if (LastSeenAt.HasValue && seenAt < LastSeenAt.Value)
+        if (LastAvailabilityReportedAt.HasValue 
+            && seenAt < LastAvailabilityReportedAt.Value)
         {
             throw new InvalidOperationException(
-                "The last-seen timestamp cannot move backwards.");
+                "The last-availability-reported timestamp cannot move backwards.");
         }
 
         if (!string.IsNullOrWhiteSpace(firmwareVersion))
@@ -69,13 +71,26 @@ public class Device
      
 
         LastSeenAt = seenAt;
+        LastAvailabilityReportedAt = seenAt;
         Status = DeviceStatus.Online;
     }
 
-    public void MarkOffline()
+    public void MarkOffline(DateTimeOffset reportedAt)
     {
+        
+        if(LastAvailabilityReportedAt.HasValue && 
+            reportedAt < LastAvailabilityReportedAt.Value)
+        {
+            throw new InvalidOperationException(
+                "The last-availability-reported timestamp cannot move backwards.");
+        }
+            
+
+        LastAvailabilityReportedAt = reportedAt;
+
         Status = DeviceStatus.Offline;
     }
+   
 
     private static string ValidateRequiredString(
         string value,

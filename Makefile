@@ -6,10 +6,10 @@
 
 ## .NET Backend commands
 backend build:
-	dotnet build backend/SmartWater.sln
+	cd backend && dotnet build 
 
 backend run:
-	dotnet run --project backend/src/SmartWater.Api/SmartWater.Api.csproj
+	cd backend && dotnet run --project src/SmartWater.Api/SmartWater.Api.csproj
 
 ## Docker commands
 

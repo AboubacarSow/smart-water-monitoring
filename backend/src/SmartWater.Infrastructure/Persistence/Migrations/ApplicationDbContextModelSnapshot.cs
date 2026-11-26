@@ -38,12 +38,14 @@ namespace SmartWater.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ProcessedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("ZoneId")
+                    b.Property<Guid?>("ZoneId")
                         .HasColumnType("uuid");
 
                     b.HasKey("MessageId");
 
-                    b.HasIndex("DeviceId", "MessageType");
+                    b.HasIndex("ZoneId");
+
+                    b.HasIndex("DeviceId", "ZoneId", "MessageType");
 
                     b.ToTable("ProcessedMessages", (string)null);
                 });
@@ -65,6 +67,9 @@ namespace SmartWater.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("LastAvailabilityReportedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("timestamp with time zone");
@@ -271,6 +276,11 @@ namespace SmartWater.Infrastructure.Persistence.Migrations
                         .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("SmartWater.Domain.Entities.Zone", null)
+                        .WithMany()
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SmartWater.Domain.Entities.LeakEvent", b =>

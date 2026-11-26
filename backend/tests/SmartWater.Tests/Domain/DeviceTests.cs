@@ -88,7 +88,7 @@ public class DeviceTests
         var device = CreateDevice();
 
         device.MarkSeen(DateTimeOffset.UtcNow);
-        device.MarkOffline();
+        device.MarkOffline(DateTimeOffset.UtcNow.AddMinutes(1));
 
         Assert.Equal(DeviceStatus.Offline, device.Status);
     }

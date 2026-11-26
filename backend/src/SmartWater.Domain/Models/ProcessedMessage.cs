@@ -6,7 +6,7 @@ public sealed class ProcessedMessage
 
     public Guid DeviceId { get; private set; }
 
-    public Guid ZoneId { get; private set; }
+    public Guid? ZoneId { get; private set; }
 
     public string MessageType { get; private set; } = null!;
 
@@ -17,7 +17,7 @@ public sealed class ProcessedMessage
     private ProcessedMessage(
         Guid messageId,
         Guid deviceId,
-        Guid zoneId,
+        Guid? zoneId,
         string messageType,
         DateTimeOffset processedAt)
     {
@@ -31,7 +31,7 @@ public sealed class ProcessedMessage
     public static ProcessedMessage Create(
         Guid messageId,
         Guid deviceId,
-        Guid zoneId,
+        Guid? zoneId,
         string messageType,
         DateTimeOffset processedAt)
     {
@@ -50,10 +50,7 @@ public sealed class ProcessedMessage
                 "Message type cannot be empty.",
                 nameof(messageType));
 
-        if (zoneId == Guid.Empty)
-            throw new ArgumentException(
-                "Zone ID cannot be empty.",
-                nameof(zoneId));
+        
 
         if (processedAt == default)
             throw new ArgumentException(
@@ -67,13 +64,4 @@ public sealed class ProcessedMessage
             messageType,
             processedAt);
     }
-}
-
-
-public static class ProcessedMessageTypes
-{
-    public const string DeviceState = "DeviceState";
-    public const string LeakEvent = "LeakEvent";
-    public const string Telemetry = "Telemetry";
-    public const string CommandAcknowledgment = "CommandAcknowledgment";
 }
