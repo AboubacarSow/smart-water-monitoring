@@ -121,7 +121,7 @@ public sealed class ValveCommand
         FailureReason = reason.Trim();
     }
 
-    public void Expire(DateTimeOffset currentTime)
+    public void MarkExpired(DateTimeOffset currentTime)
     {
         if (Status is ValveCommandStatus.Executed
             or ValveCommandStatus.Failed

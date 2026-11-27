@@ -219,7 +219,7 @@ public class ValveCommandTests
         var expiresAt = createdAt.AddMinutes(2);
         var command = CreateCommand(createdAt);
 
-        command.Expire(expiresAt);
+        command.MarkExpired(expiresAt);
 
         Assert.Equal(ValveCommandStatus.Expired, command.Status);
     }
@@ -232,7 +232,7 @@ public class ValveCommandTests
         var command = CreateCommand(createdAt);
 
         command.Acknowledge(createdAt.AddSeconds(5));
-        command.Expire(expiresAt);
+        command.MarkExpired(expiresAt);
 
         Assert.Equal(ValveCommandStatus.Expired, command.Status);
     }
@@ -244,7 +244,7 @@ public class ValveCommandTests
         var command = CreateCommand(createdAt);
 
         Assert.Throws<InvalidOperationException>(() =>
-            command.Expire(createdAt.AddMinutes(1)));
+            command.MarkExpired(createdAt.AddMinutes(1)));
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public class ValveCommandTests
 
         command.Acknowledge(createdAt.AddSeconds(5));
         command.MarkExecuted(createdAt.AddSeconds(10));
-        command.Expire(createdAt.AddMinutes(3));
+        command.MarkExpired(createdAt.AddMinutes(3));
 
         Assert.Equal(ValveCommandStatus.Executed, command.Status);
     }

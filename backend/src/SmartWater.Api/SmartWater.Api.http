@@ -30,6 +30,6 @@ POST {{Api_HostAddress}}/api/devices/ESP32-001/zones/zone-1/valve-commands
 Content-Type: application/json
 
 {
-  "targetState": "Closed",
-  "expiresAt": "2026-11-27T15:00:00Z"
+  "targetState": "Open",
+  "expiresAt": "2026-11-27T15:12:00Z"
 }

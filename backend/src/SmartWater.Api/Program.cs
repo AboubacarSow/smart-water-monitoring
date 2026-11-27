@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Carter;
 using MQTTnet;
+using SmartWater.Api.BackgroundServices;
 using SmartWater.Api.Messaging;
 using SmartWater.Application.Extensions;
 using SmartWater.Application.Models;
@@ -29,6 +30,7 @@ builder.Services.Configure<MqttOptions>(
 
 builder.Services.AddHostedService<MqttBackgroundService>();
 builder.Services.AddHostedService<OutboxBackgroundService>();
+builder.Services.AddHostedService<ValveCommandExpirationBackgroundWorker>();
 
 builder.Services.AddSingleton<
     IOutboxMessagePublisher,

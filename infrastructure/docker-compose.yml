@@ -5,30 +5,35 @@ services:
     image: postgres:18-alpine
     container_name: smart-water-postgres
     restart: unless-stopped
-    environment:
-      POSTGRES_DB: smart_waterdb
-      POSTGRES_USER: smart_water_app
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d smart_water"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
-  
+
   mosquitto:
     image: eclipse-mosquitto:2
     container_name: smart-water-mosquitto
     restart: unless-stopped
-    ports:
-      - "1883:1883"
+
     volumes:
       - ./mosquitto/config:/mosquitto/config:ro
       - mosquitto_data:/mosquitto/data
       - mosquitto_log:/mosquitto/log
+
+  api:
+    build:
+      context: ..
+      dockerfile: backend/src/SmartWater.Api/Dockerfile
+    container_name: smart-water-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
 
 volumes:
   postgres_data:

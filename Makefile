@@ -40,6 +40,13 @@ docker compose restart:
 docker compose stop:
 	docker compose -f infrastructure/docker-compose.yml stop
 
+docker compose stop mosquitto:
+	docker compose -f infrastructure/docker-compose.yml stop mosquitto
+
+
+docker compose start mosquitto:
+	docker compose -f infrastructure/docker-compose.yml start mosquitto
+
 docker compose start:
 	docker compose -f infrastructure/docker-compose.yml start
 

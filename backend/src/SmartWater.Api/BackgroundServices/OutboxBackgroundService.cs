@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using SmartWater.Api.Messaging;
 using SmartWater.Application.Abstractions.Persistence;
 using SmartWater.Application.Models;
-using SmartWater.Infrastructure.Persistence;
 
-namespace SmartWater.Api.Messaging;
+namespace SmartWater.Api.BackgroundServices;
 
 public sealed class OutboxBackgroundService : BackgroundService
 {
