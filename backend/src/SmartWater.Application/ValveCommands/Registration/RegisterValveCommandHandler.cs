@@ -1,3 +1,6 @@
+using System.Text.Json;
+using SmartWater.Application.Messaging.Contracts;
+using SmartWater.Application.Models;
 using SmartWater.Domain.Enums;
 
 namespace SmartWater.Application.ValveCommands.Registration;
@@ -118,7 +121,26 @@ public sealed class RegisterValveCommandHandler
             now,
             request.ExpiresAt);
 
+        var message = new ValveCommandMessage(
+        SchemaVersion: 1,
+        CommandId: valveCommand.Id,
+        DeviceId: device.HardwareId,
+        IssuedAt: valveCommand.CreatedAt,
+        ExpiresAt: valveCommand.ExpiresAt,
+        ZoneId: zone.HardwareZoneId,
+        TargetState: valveCommand.TargetState.ToString());
+
+        var payload = JsonSerializer.Serialize(message);
+
+        var outboxMessage = OutboxMessage.Create(
+            type: "ValveCommand",
+            topic: $"smartwater/v1/devices/{device.HardwareId}/commands",
+            payload: payload,
+            qualityOfService: 1,
+            createdAt: now);
+
         _dbContext.ValveCommands.Add(valveCommand);
+        _dbContext.OutboxMessages.Add(outboxMessage);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 

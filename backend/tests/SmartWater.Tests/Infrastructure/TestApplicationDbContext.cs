@@ -18,6 +18,8 @@ public sealed class TestApplicationDbContext
     public DbSet<FlowMeasurement> FlowMeasurements => Set<FlowMeasurement>();
 
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public TestApplicationDbContext(
         DbContextOptions<TestApplicationDbContext> options)
         : base(options)

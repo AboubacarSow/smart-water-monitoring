@@ -20,7 +20,6 @@ public sealed class MqttBackgroundService : BackgroundService
     private readonly MqttOptions _options;
     private readonly ILogger<MqttBackgroundService> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
-
     private static readonly JsonSerializerOptions JsonOptions =
     new(JsonSerializerDefaults.Web);
 
@@ -29,14 +28,13 @@ public sealed class MqttBackgroundService : BackgroundService
     public MqttBackgroundService(
         IOptions<MqttOptions> options,
         ILogger<MqttBackgroundService> logger,
-        IServiceScopeFactory scopeFactory)
+        IServiceScopeFactory scopeFactory,
+        IMqttClient client)
     {
         _options = options.Value;
         _logger = logger;
         _scopeFactory = scopeFactory;
-
-        var factory = new MqttClientFactory();
-        _client = factory.CreateMqttClient();
+        _client = client;
 
         _client.ApplicationMessageReceivedAsync += HandleMessageAsync;
 

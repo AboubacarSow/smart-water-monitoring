@@ -16,6 +16,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<ValveCommand> ValveCommands => Set<ValveCommand>();
     public DbSet<FlowMeasurement> FlowMeasurements => Set<FlowMeasurement>();
 
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)

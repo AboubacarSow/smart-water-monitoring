@@ -10,9 +10,7 @@ public class RegisterValveCommandHandlerTests
     private static readonly DateTimeOffset Now =
         new(2026, 11, 24, 12, 0, 0, TimeSpan.Zero);
 
-    // ──────────────────────────────────────────────
     //  Registered – happy path
-    // ──────────────────────────────────────────────
 
     [Fact]
     public async Task Handle_ShouldReturnRegistered_WhenAllEntitiesExistAndZoneIsEnabled()
@@ -80,9 +78,9 @@ public class RegisterValveCommandHandlerTests
         Assert.Equal(ValveState.Open, valveCommand.TargetState);
     }
 
-    // ──────────────────────────────────────────────
+    
     //  InvalidExpiration
-    // ──────────────────────────────────────────────
+    
 
     [Fact]
     public async Task Handle_ShouldReturnInvalidExpiration_WhenExpiresAtIsInThePast()
@@ -129,9 +127,9 @@ public class RegisterValveCommandHandlerTests
         Assert.Empty(database.DbContext.ValveCommands);
     }
 
-    // ──────────────────────────────────────────────
+    
     //  DeviceNotFound
-    // ──────────────────────────────────────────────
+    
 
     [Fact]
     public async Task Handle_ShouldReturnDeviceNotFound_WhenDeviceDoesNotExist()
@@ -155,9 +153,9 @@ public class RegisterValveCommandHandlerTests
         Assert.Empty(database.DbContext.ValveCommands);
     }
 
-    // ──────────────────────────────────────────────
+    
     //  ZoneNotFound
-    // ──────────────────────────────────────────────
+    
 
     [Fact]
     public async Task Handle_ShouldReturnZoneNotFound_WhenZoneDoesNotExist()
@@ -218,9 +216,9 @@ public class RegisterValveCommandHandlerTests
             result.Status);
     }
 
-    // ──────────────────────────────────────────────
+    
     //  ZoneDisabled
-    // ──────────────────────────────────────────────
+    
 
     [Fact]
     public async Task Handle_ShouldReturnZoneDisabled_WhenZoneIsNotEnabled()
@@ -251,9 +249,9 @@ public class RegisterValveCommandHandlerTests
         Assert.Empty(database.DbContext.ValveCommands);
     }
 
-    // ──────────────────────────────────────────────
+    
     //  ValveNotFound
-    // ──────────────────────────────────────────────
+    
 
     [Fact]
     public async Task Handle_ShouldReturnValveNotFound_WhenNoValveExistsForZone()
@@ -288,9 +286,9 @@ public class RegisterValveCommandHandlerTests
         Assert.Empty(database.DbContext.ValveCommands);
     }
 
-    // ──────────────────────────────────────────────
+    
     //  Multiple commands can be registered for the same valve
-    // ──────────────────────────────────────────────
+    
 
     [Fact]
     public async Task Handle_ShouldAllowMultipleCommands_ForTheSameValve()
@@ -332,9 +330,9 @@ public class RegisterValveCommandHandlerTests
         Assert.Equal(2, database.DbContext.ValveCommands.Count());
     }
 
-    // ──────────────────────────────────────────────
+    
     //  Helpers
-    // ──────────────────────────────────────────────
+    
 
     private static RegisterValveCommandHandler CreateHandler(
         TestApplicationDbContext context)

@@ -1,8 +1,6 @@
-using Microsoft.EntityFrameworkCore;
-using SmartWater.Application.LeakEvents.Recording;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using SmartWater.Application.Models;
-using SmartWater.Domain.Entities;
-using SmartWater.Domain.Models;
 
 namespace SmartWater.Application.Abstractions.Persistence;
 
@@ -20,9 +18,11 @@ public interface IApplicationDbContext
 
     DbSet<FlowMeasurement> FlowMeasurements { get; }
 
-
     DbSet<ProcessedMessage> ProcessedMessages { get; }
 
+    DatabaseFacade Database {get;}
+
+    DbSet<OutboxMessage> OutboxMessages { get; }    
     Task<int> SaveChangesAsync(
         CancellationToken cancellationToken = default);
 }
