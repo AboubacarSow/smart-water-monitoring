@@ -1,0 +1,81 @@
+using Carter;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using SmartWater.Domain.Enums;
+
+namespace SmartWater.Application.ValveCommands.Registration;
+
+
+public sealed record RegisterValveCommandRequest(
+    ValveState TargetState,
+    DateTimeOffset ExpiresAt
+);
+public sealed class RegisterValveEndpoint : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        app.MapPost(
+            "/api/devices/{deviceHardwareId}/zones/{zoneHardwareId}/valve-commands",
+            async (
+                string deviceHardwareId,
+                string zoneHardwareId,
+                [FromBody] RegisterValveCommandRequest request,
+                IMediator mediator,
+                CancellationToken cancellationToken) =>
+            {
+                var command = new RegisterValveCommandCommand(
+                    deviceHardwareId,
+                    zoneHardwareId,
+                    request.TargetState,
+                    request.ExpiresAt);
+
+                var result = await mediator.Send(
+                    command,
+                    cancellationToken);
+
+                return result.Status switch
+                {
+                    RegisterValveCommandStatus.Registerd =>
+                        Results.Created(
+                            $"/api/valve-commands/{result.CommandId}",
+                            result),
+                    
+                    RegisterValveCommandStatus.InvalidExpiration =>
+                        Results.BadRequest(new
+                        {
+                            message = "Expiration time must be in the future."
+                        }),
+
+                    RegisterValveCommandStatus.DeviceNotFound =>
+                        Results.NotFound(new
+                        {
+                            message = "Device not found."
+                        }),
+
+                    RegisterValveCommandStatus.ZoneNotFound =>
+                        Results.NotFound(new
+                        {
+                            message = "Zone not found for this device."
+                        }),
+
+                    RegisterValveCommandStatus.ValveNotFound =>
+                        Results.NotFound(new
+                        {
+                            message = "No valve is registered for this zone."
+                        }),
+
+                    RegisterValveCommandStatus.ZoneDisabled =>
+                        Results.Conflict(new
+                        {
+                            message = "Cannot create a command for a disabled zone."
+                        }),
+
+                    _ => Results.BadRequest()
+                };
+            })
+            .WithName("CreateValveCommand")
+            .WithTags("Valve Commands");
+    }
+}

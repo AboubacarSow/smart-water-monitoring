@@ -9,6 +9,7 @@ using SmartWater.Application.Devices.Availability;
 using SmartWater.Application.LeakEvents.Recording;
 using SmartWater.Application.Messaging.Contracts;
 using SmartWater.Application.Telemetry.Recording;
+using SmartWater.Application.ValveCommands.Acknowledgments;
 using SmartWater.Application.ValveStates.Recording;
 using SmartWater.Domain.Enums;
 
@@ -181,7 +182,7 @@ public sealed class MqttBackgroundService : BackgroundService
         {
             var segments = topic.Split('/');
 
-            if (segments.Length != 5 ||
+            if (segments.Length < 5 ||
                 segments[0] != "smartwater" ||
                 segments[1] != "v1" ||
                 segments[2] != "devices")
@@ -208,11 +209,14 @@ public sealed class MqttBackgroundService : BackgroundService
                 case "events":
                     await HandleDeviceEventAsync(topicDeviceId, payload);
                     break;
-                
+
                 case "availability":
                     await HandleDeviceAvailabilityAsync(topicDeviceId, payload);
                     break;
 
+                case "commands":
+                    await HandleValveCommandAcknowledgmentAsync(topicDeviceId,payload);
+                    break;
 
                 default:
                     _logger.LogWarning(
@@ -302,6 +306,95 @@ public sealed class MqttBackgroundService : BackgroundService
             "Telemetry processed. Device: {DeviceId}, Zone: {ZoneId}, Status: {Status}",
             telemetry.DeviceId,
             telemetry.ZoneId,
+            result.Status);
+    }
+
+    private async Task HandleValveCommandAcknowledgmentAsync(
+     string topicDeviceId,
+     string payload)
+    {
+        var message =
+            JsonSerializer.Deserialize<ValveCommandAcknowledgmentMessage>(
+                payload,
+                JsonOptions);
+
+        if (message is null ||
+            message.SchemaVersion != 1 ||
+            message.MessageId == Guid.Empty ||
+            message.CommandId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(message.DeviceId) ||
+            message.OccurredAt == default ||
+            string.IsNullOrWhiteSpace(message.Status))
+        {
+            _logger.LogWarning(
+                "Invalid valve command acknowledgment received from {DeviceId}.",
+                topicDeviceId);
+
+            return;
+        }
+
+        if (!string.Equals(
+            topicDeviceId,
+            message.DeviceId,
+            StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "Device ID mismatch. Topic: {TopicDeviceId}, Payload: {PayloadDeviceId}.",
+                topicDeviceId,
+                message.DeviceId);
+
+            return;
+        }
+
+        if (!Enum.TryParse<ValveCommandStatus>(
+            message.Status,
+            ignoreCase: false,
+            out var status) ||
+            status is not ValveCommandStatus.Acknowledged
+                and not ValveCommandStatus.Executed
+                and not ValveCommandStatus.Failed)
+        {
+            _logger.LogWarning(
+                "Invalid valve command acknowledgment status: {Status}.",
+                message.Status);
+
+            return;
+        }
+
+        if (status == ValveCommandStatus.Failed &&
+            string.IsNullOrWhiteSpace(message.Reason))
+        {
+            _logger.LogWarning(
+                "Failed command acknowledgment must include a reason. Command: {CommandId}",
+                message.CommandId);
+
+            return;
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+
+        var mediator = scope.ServiceProvider
+            .GetRequiredService<IMediator>();
+
+        var command = new RecordValveCommandAcknowledgmentCommand(
+            message.MessageId,
+            message.CommandId,
+            message.DeviceId,
+            status,
+            message.Reason,
+            message.OccurredAt);
+
+        var result = await mediator.Send(
+            command,
+            CancellationToken.None);
+
+        _logger.LogInformation(
+            "Valve command acknowledgment processed. " +
+            "Device: {DeviceId}, Command: {CommandId}, " +
+            "Acknowledgment: {AcknowledgmentStatus}, Result: {Result}",
+            message.DeviceId,
+            message.CommandId,
+            status,
             result.Status);
     }
 

@@ -151,7 +151,6 @@ public class RecordAvailabilityHandlerTests
         Assert.Equal(Now, device.LastSeenAt);
         Assert.Equal(Now, device.LastAvailabilityReportedAt);
 
-        // Both accepted and stale messages are recorded for idempotency.
         Assert.Equal(2, database.DbContext.ProcessedMessages.Count());
     }
 

@@ -1,11 +1,5 @@
-using System;
-using ConduitR.Abstractions;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
-using SmartWater.Application.Abstractions.Persistence;
 using SmartWater.Application.Models;
 using SmartWater.Domain.Enums;
-using SmartWater.Domain.Models;
 
 namespace SmartWater.Application.ValveStates.Recording;
 
@@ -55,8 +49,6 @@ public sealed class RecordDeviceStateCommandValidator
             .NotEmpty();
     }
 }
-
-
 
 
 public sealed class RecordDeviceStateHandler
