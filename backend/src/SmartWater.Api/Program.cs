@@ -4,7 +4,6 @@ using MQTTnet;
 using SmartWater.Api.BackgroundServices;
 using SmartWater.Api.Messaging;
 using SmartWater.Application.Extensions;
-using SmartWater.Application.Models;
 using SmartWater.Infrastructure.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
