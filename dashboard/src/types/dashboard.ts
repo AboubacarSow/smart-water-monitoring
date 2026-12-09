@@ -1,0 +1,59 @@
+
+export type DeviceStatus = "Offline" | "Online" | "Unknown";
+
+export type ValveState = "Unknown" | "Open" | "Closed";
+
+export type LeakEventStatus = "Active" | "Acknowledged" | "Resolved";
+
+export type LeakSeverity = "Low" | "Medium" | "High" | "Critical";
+
+export type LeakDetectionSource =
+  | "PhysicalSensor"
+  | "RuleBased"
+  | "AnomalyDetection";
+
+export interface TelemetryDto {
+  messageId: string;
+  flowRateLitersPerMinute: number;
+  totalVolumeLiters: number;
+  measuredAt: string;
+}
+
+export interface ValveReportedStateDto {
+  reportedState: ValveState;
+  lastReportedAt: string | null;
+}
+
+export interface DeviceZoneDto {
+  hardwareId: string;
+  name: string;
+  isEnabled: boolean;
+  valve: ValveReportedStateDto | null;
+  latestMeasurement: TelemetryDto | null;
+}
+
+export interface DashboardDeviceDto {
+  hardwareId: string;
+  name: string;
+  firmwareVersion: string | null;
+  status: DeviceStatus;
+  lastSeenAt: string | null;
+  zones: DeviceZoneDto[];
+}
+
+export interface LeakEventDto {
+  id: string;
+  deviceHardwareId: string;
+  zoneHardwareId: string;
+  detectionSource: LeakDetectionSource;
+  severity: LeakSeverity;
+  status: LeakEventStatus;
+  detectedAt: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+}
+
+export interface DashboardDto {
+  devices: DashboardDeviceDto[];
+  leakEvents: LeakEventDto[];
+}
