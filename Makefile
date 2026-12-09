@@ -17,8 +17,10 @@ backend run:
 docker compose config:
 	docker compose -f infrastructure/docker-compose.yml config
 
-docker compose up :
-	docker compose -f infrastructure/docker-compose.yml up -d 
+
+
+docker compose up:
+	docker compose -f infrastructure/docker-compose.yml up -d --build
 
 docker compose down :
 	docker compose -f infrastructure/docker-compose.yml down
