@@ -1,0 +1,14 @@
+{
+  "name": "Application",
+  "version": "1.0.0",
+  "description": "Hardware-independent domain models for the Smart Water firmware",
+  "keywords": ["application", "embedded", "smart-water"],
+  "authors": [
+    {
+      "name": "Aboubacar Sow",
+      "email": "sowoptimiste@gmail.com"
+    }
+  ],
+  "frameworks": "*",
+  "platforms": "*"
+}
