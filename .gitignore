@@ -43,6 +43,7 @@ __pycache__/
 .venv/
 venv/
 env/
+.env/
 
 # IDEs and editors
 .vs/
