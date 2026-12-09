@@ -5,6 +5,9 @@ using SmartWater.Api.BackgroundServices;
 using SmartWater.Api.Messaging;
 using SmartWater.Application.Extensions;
 using SmartWater.Infrastructure.Extensions;
+using SmartWater.Api.Dashboard;
+using SmartWater.Api.Hubs;
+using SmartWater.Application.Abstractions.Dashboard;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,6 +38,12 @@ builder.Services.AddSingleton<
     IOutboxMessagePublisher,
     MqttOutboxMessagePublisher>();
 
+builder.Services.AddSignalR();
+
+builder.Services.AddSingleton<
+    IDashboardEventPublisher,
+    DashboardEventPublisher>();
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -49,7 +58,7 @@ app.UseHttpsRedirection();
 
 app.UseAuthorization();
 
-
 app.MapCarter();
+app.MapHub<DashboardHub>("/hubs/dashboard");
 
 app.Run();

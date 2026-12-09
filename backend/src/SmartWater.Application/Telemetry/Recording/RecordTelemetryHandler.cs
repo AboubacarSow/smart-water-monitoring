@@ -1,6 +1,10 @@
 
 namespace SmartWater.Application.Telemetry.Recording;
 
+using SmartWater.Application.Abstractions.Dashboard;
+using SmartWater.Application.Dashboard;
+
+
 public sealed record RecordTelemetryCommand(
     Guid MessageId,
     string DeviceHardwareId,
@@ -57,11 +61,14 @@ public sealed class RecordTelemetryCommandHandler
     : IRequestHandler<RecordTelemetryCommand, RecordTelemetryResult>
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly IDashboardEventPublisher _dashboardEventPublisher;
 
     public RecordTelemetryCommandHandler(
-        IApplicationDbContext dbContext)
+        IApplicationDbContext dbContext,
+        IDashboardEventPublisher dashboardEventPublisher)
     {
         _dbContext = dbContext;
+        _dashboardEventPublisher = dashboardEventPublisher;
     }
 
     public async ValueTask<RecordTelemetryResult> Handle(
@@ -114,6 +121,16 @@ public sealed class RecordTelemetryCommandHandler
         _dbContext.FlowMeasurements.Add(measurement);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _dashboardEventPublisher.PublishTelemetryRecordedAsync(
+        new TelemetryRecordedEvent(
+            measurement.MessageId,
+            request.DeviceHardwareId,
+            request.ZoneHardwareId,
+            request.FlowRateLitersPerMinute,
+            request.TotalVolumeLiters,
+            request.MeasuredAt),
+        cancellationToken);
 
         return new RecordTelemetryResult(
             TelemetryRecordingStatus.Recorded,

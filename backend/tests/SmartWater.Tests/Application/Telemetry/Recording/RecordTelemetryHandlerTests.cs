@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using SmartWater.Application.Telemetry.Recording;
 using SmartWater.Domain.Entities;
 using SmartWater.Tests.Infrastructure;
+using SmartWater.Application.Abstractions.Dashboard;
+using Moq;
 
 namespace SmartWater.Tests.Application;
 
@@ -31,7 +33,9 @@ public sealed class RecordTelemetryHandlerTests
         sqlDatabase.DbContext.Zones.Add(zone);
         await sqlDatabase.DbContext.SaveChangesAsync();
 
-        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext);
+        var eventPublisherMock = new Mock<IDashboardEventPublisher>();
+
+        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext, eventPublisherMock.Object);
 
         var command = CreateCommand();
 
@@ -73,7 +77,8 @@ public sealed class RecordTelemetryHandlerTests
         sqlDatabase.DbContext.Zones.Add(zone);
         await sqlDatabase.DbContext.SaveChangesAsync();
 
-        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext);
+        var eventPublisherMock = new Mock<IDashboardEventPublisher>();
+        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext, eventPublisherMock.Object);
         var command = CreateCommand();
 
         var firstResult = await handler.Handle(
@@ -96,7 +101,8 @@ public sealed class RecordTelemetryHandlerTests
     public async Task Handle_WhenDeviceDoesNotExist_ReturnsDeviceNotRegistered()
     {
         var sqlDatabase = await SqliteTestDatabase.CreateAsync();
-        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext);
+        var eventPublisherMock = new Mock<IDashboardEventPublisher>();
+        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext,eventPublisherMock.Object);
 
         var result = await handler.Handle(
             CreateCommand(),
@@ -113,7 +119,8 @@ public sealed class RecordTelemetryHandlerTests
     public async Task Handle_WhenZoneDoesNotExist_ReturnsZoneNotRegistered()
     {
         var sqlDatabase = await SqliteTestDatabase.CreateAsync();
-        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext);
+        var eventPublisherMock = new Mock<IDashboardEventPublisher>();
+        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext, eventPublisherMock.Object);
 
 
         var device = Device.Register(
@@ -137,7 +144,8 @@ public sealed class RecordTelemetryHandlerTests
     public async Task Handle_WhenZoneBelongsToAnotherDevice_ReturnsZoneNotRegistered()
     {
         var sqlDatabase = await SqliteTestDatabase.CreateAsync();
-        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext);
+        var eventPublisherMock = new Mock<IDashboardEventPublisher>();
+        var handler = new RecordTelemetryCommandHandler(sqlDatabase.DbContext, eventPublisherMock.Object);
 
         var firstDevice = Device.Register(
             "ESP32-001",
