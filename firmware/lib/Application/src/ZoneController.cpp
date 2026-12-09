@@ -60,3 +60,36 @@ OpenRequestResult ZoneController::requestOpen() {
 
     return OpenRequestResult::OpeningFailedClosureFailed;
 }
+
+ResetLockoutResult ZoneController::requestLockoutReset() {
+    const SafetyDecision decision =
+        safetyManager.evaluateResetRequest(zone);
+
+    if (decision != SafetyDecision::ResetAllowed) {
+        return ResetLockoutResult::Rejected;
+    }
+
+    if (!valveControl.close()) {
+        zone.setActuatorStatus(ActuatorStatus::Fault);
+
+        return ResetLockoutResult::ClosureFailed;
+    }
+
+    zone.setValveState(ValveState::Closed);
+    zone.setState(ZoneState::SafeClosed);
+
+    return ResetLockoutResult::ResetSucceeded;
+}
+
+ActuatorRecoveryResult ZoneController::requestActuatorRecovery() {
+    const SafetyDecision decision =
+        safetyManager.evaluateActuatorRecoveryRequest(zone);
+    
+    if (decision != SafetyDecision::ActuatorRecoveryAllowed) {
+        return ActuatorRecoveryResult::Rejected;
+    }
+
+    zone.setActuatorStatus(ActuatorStatus::Healthy);
+
+    return ActuatorRecoveryResult::RecoveryAccepted;
+}

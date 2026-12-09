@@ -1,4 +1,4 @@
-# pragma once
+#pragma once
 
 enum class SafetyDecision {
     NoActionRequired,
@@ -9,4 +9,5 @@ enum class SafetyDecision {
     OpenRejected,
     ActuatorRecoveryAllowed,
     ActuatorRecoveryRejected
+    
 };

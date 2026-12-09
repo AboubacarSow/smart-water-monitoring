@@ -56,7 +56,8 @@ SafetyDecision SafetyManager::evaluateOpenRequest(
 }
 
 // Actuator recovery request
-// Recovery is independent of the zone state and the leak status. The only requirement is that the actuator is faulty.
+// Recovery is independent of the zone state and the leak status.
+//  The only requirement is that the actuator is faulty.
 SafetyDecision SafetyManager::evaluateActuatorRecoveryRequest(
     const Zone& zone
 ) const {
@@ -66,6 +67,7 @@ SafetyDecision SafetyManager::evaluateActuatorRecoveryRequest(
     }
 
 
+    
 
     return SafetyDecision::ActuatorRecoveryAllowed;
 }

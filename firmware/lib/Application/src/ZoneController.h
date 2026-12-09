@@ -5,6 +5,8 @@
 #include "IValveControl.h"
 #include "LeakHandlingResult.h"
 #include "OpenRequestResult.h"
+#include "ResetLockoutResult.h"
+#include "ActuatorRecoveryResult.h"
 
 class ZoneController {
 public:
@@ -16,6 +18,8 @@ public:
 
     LeakHandlingResult handleLeakStatusUpdate(LeakStatus status);
     OpenRequestResult requestOpen();
+    ResetLockoutResult requestLockoutReset();
+    ActuatorRecoveryResult requestActuatorRecovery();
 
 private:
     Zone& zone;

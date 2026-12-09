@@ -1,4 +1,4 @@
-# pragma once
+#pragma once
 
 #include "SafetyDecision.h"
 #include "Zone.h"
