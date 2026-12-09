@@ -1,4 +1,4 @@
-namespace SmartWater.Application.Dashboard;
+namespace SmartWater.Application.Dashboard.Events;
 
 public sealed record TelemetryRecordedEvent(
     Guid MeasurementId,

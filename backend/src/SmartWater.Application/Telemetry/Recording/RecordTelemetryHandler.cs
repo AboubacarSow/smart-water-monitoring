@@ -2,7 +2,7 @@
 namespace SmartWater.Application.Telemetry.Recording;
 
 using SmartWater.Application.Abstractions.Dashboard;
-using SmartWater.Application.Dashboard;
+using SmartWater.Application.Dashboard.Events;
 
 
 public sealed record RecordTelemetryCommand(

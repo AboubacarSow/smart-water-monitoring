@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using SmartWater.Api.Hubs;
 using SmartWater.Application.Abstractions.Dashboard;
-using SmartWater.Application.Dashboard;
+using SmartWater.Application.Dashboard.Events;
 
 namespace SmartWater.Api.Dashboard;
 

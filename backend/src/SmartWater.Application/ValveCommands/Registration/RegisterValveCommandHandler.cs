@@ -14,7 +14,7 @@ public sealed record RegisterValveCommandCommand(
 
 public enum RegisterValveCommandStatus
 {
-    Registerd = 0,
+    Registered = 0,
     DeviceNotFound = 1,
     ZoneNotFound = 2,
     ValveNotFound = 3,

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using SmartWater.Application.Abstractions.Persistence;
 using SmartWater.Application.Models;
 using SmartWater.Domain.Entities;
@@ -24,6 +25,13 @@ public sealed class TestApplicationDbContext
         DbContextOptions<TestApplicationDbContext> options)
         : base(options)
     {
+    }
+
+    protected override void ConfigureConventions(
+        ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTimeOffset>()
+            .HaveConversion<DateTimeOffsetTicksConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -129,5 +137,16 @@ public sealed class TestApplicationDbContext
                 .HasForeignKey(x => x.ZoneId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+    }
+}
+
+public sealed class DateTimeOffsetTicksConverter
+    : ValueConverter<DateTimeOffset, long>
+{
+    public DateTimeOffsetTicksConverter()
+        : base(
+            value => value.UtcTicks,
+            ticks => new DateTimeOffset(ticks, TimeSpan.Zero))
+    {
     }
 }

@@ -23,6 +23,8 @@ public sealed class RegisterDeviceEndpoint : ICarterModule
                     cancellationToken);
 
                 return Results.Ok(result);
-            });
+            }).WithName("RegisterDevice")
+            .WithTags("Devices")
+            .Produces<RegisterDeviceResult>(StatusCodes.Status200OK);
     }
 }

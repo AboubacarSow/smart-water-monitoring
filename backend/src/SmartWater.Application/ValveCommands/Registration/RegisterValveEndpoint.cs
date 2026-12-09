@@ -76,6 +76,10 @@ public sealed class RegisterValveEndpoint : ICarterModule
                 };
             })
             .WithName("CreateValveCommand")
-            .WithTags("Valve Commands");
+            .WithTags("Valve Commands")
+            .Produces<RegisterValveCommandResult>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
     }
 }

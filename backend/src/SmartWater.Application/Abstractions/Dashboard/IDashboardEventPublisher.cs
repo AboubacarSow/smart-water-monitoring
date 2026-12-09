@@ -1,4 +1,4 @@
-using SmartWater.Application.Dashboard;
+using SmartWater.Application.Dashboard.Events;
 
 namespace SmartWater.Application.Abstractions.Dashboard;
 
