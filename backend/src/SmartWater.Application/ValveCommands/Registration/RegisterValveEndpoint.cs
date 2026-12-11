@@ -37,7 +37,7 @@ public sealed class RegisterValveEndpoint : ICarterModule
 
                 return result.Status switch
                 {
-                    RegisterValveCommandStatus.Registerd =>
+                    RegisterValveCommandStatus.Registered =>
                         Results.Created(
                             $"/api/valve-commands/{result.CommandId}",
                             result),

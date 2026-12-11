@@ -145,7 +145,7 @@ public sealed class RegisterValveCommandHandler
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return new RegisterValveCommandResult(
-            RegisterValveCommandStatus.Registerd,
+            RegisterValveCommandStatus.Registered,
             valveCommand.Id);
     }
 }

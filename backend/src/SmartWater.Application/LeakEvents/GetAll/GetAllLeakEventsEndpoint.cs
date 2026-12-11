@@ -15,25 +15,29 @@ public sealed class GetAllLeakEventsEndpoint : ICarterModule
         app.MapGet(
                 "/api/leak-events",
                 async (
-                    [FromQuery] LeakEventStatus status,
-                    [FromQuery] string? deviceHardwareId,
-                    [FromQuery] string? zoneHardwareId,
-                    [FromQuery(Name = "from")] DateTimeOffset? from,
-                    [FromQuery(Name = "to")] DateTimeOffset? to,
-                    [FromQuery] int? limit,
-                    IMediator mediator,
+                   [AsParameters]GetAllLeakEventsParameters parameters,
+                    [FromServices]IMediator mediator,
                     CancellationToken cancellationToken) =>
                     Results.Ok(await mediator.Send(
                         new GetAllLeakEventsQuery(
-                            status,
-                            deviceHardwareId,
-                            zoneHardwareId,
-                            from,
-                            to,
-                            limit),
+                            parameters.Status,
+                            parameters.DeviceHardwareId,
+                            parameters.ZoneHardwareId,
+                            parameters.From,
+                            parameters.To,
+                            parameters.Limit),
                         cancellationToken)))
             .WithName("GetLeakEvents")
             .WithTags("Leak Events")
             .Produces<IReadOnlyList<LeakEventDto>>(StatusCodes.Status200OK);
+    
     }
 }
+
+public record GetAllLeakEventsParameters(
+    [FromQuery(Name = "deviceHardwareId")]string? DeviceHardwareId,
+    [FromQuery(Name = "zoneHardwareId")]string? ZoneHardwareId,
+    [FromQuery(Name = "from")]DateTimeOffset? From,
+    [FromQuery(Name = "to")]DateTimeOffset? To,
+    [FromQuery(Name = "limit")]int? Limit,
+    [FromQuery(Name = "status")]LeakEventStatus Status = LeakEventStatus.Active);

@@ -9,7 +9,9 @@ using SmartWater.Api.Dashboard;
 using SmartWater.Api.Hubs;
 using SmartWater.Application.Abstractions.Dashboard;
 
+
 var builder = WebApplication.CreateBuilder(args);
+
 
 // Add services to the container.
 
@@ -17,16 +19,20 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAuthorization();
 
-var dashboardOrigins =
-    builder.Configuration.GetSection("Cors:DashboardOrigins").Get<string[]>()
+var allowedOrigins =
+    builder.Configuration["Cors:AllowedOrigins"]
+    .Split(',',
+     StringSplitOptions.RemoveEmptyEntries | 
+     StringSplitOptions.TrimEntries)
     ?? [];
+var corsEnvValue = builder.Configuration["Cors:AllowedOrigins"] ?? "Not set";
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("DashboardClient", policy =>
     {
         policy
-            .WithOrigins(dashboardOrigins)
+            .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -64,6 +70,10 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+app.Logger.LogInformation("Cors env value: {CorsEnvValue}", corsEnvValue);
+app.Logger.LogInformation("Allowed origins for CORS: {AllowedOrigins}", string.Join(", ", allowedOrigins));
+
+app.UseInfrastructure();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {

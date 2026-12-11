@@ -21,7 +21,7 @@ public sealed class GetDeviceEndpoint : ICarterModule
                         cancellationToken);
 
                     return result.Status == GetDeviceStatus.NotFound
-                        ? Results.NotFound(new { message = "Device not found." })
+                        ? Results.NotFound(new { message = "Device with hardware ID " + deviceHardwareId + " not found." })
                         : Results.Ok(result.Device);
                 })
             .WithName("GetDevice")

@@ -32,7 +32,7 @@ public class RegisterValveCommandHandlerTests
             request, CancellationToken.None);
 
         Assert.Equal(
-            RegisterValveCommandStatus.Registerd,
+            RegisterValveCommandStatus.Registered,
             result.Status);
 
         Assert.NotNull(result.CommandId);
@@ -69,7 +69,7 @@ public class RegisterValveCommandHandlerTests
             request, CancellationToken.None);
 
         Assert.Equal(
-            RegisterValveCommandStatus.Registerd,
+            RegisterValveCommandStatus.Registered,
             result.Status);
 
         var valveCommand = Assert.Single(
@@ -319,11 +319,11 @@ public class RegisterValveCommandHandlerTests
             second, CancellationToken.None);
 
         Assert.Equal(
-            RegisterValveCommandStatus.Registerd,
+            RegisterValveCommandStatus.Registered,
             firstResult.Status);
 
         Assert.Equal(
-            RegisterValveCommandStatus.Registerd,
+            RegisterValveCommandStatus.Registered,
             secondResult.Status);
 
         Assert.NotEqual(firstResult.CommandId, secondResult.CommandId);

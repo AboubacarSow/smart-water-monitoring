@@ -3,6 +3,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SmartWater.Application.Abstractions.Persistence;
 using SmartWater.Infrastructure.Persistence;
+using  Microsoft.AspNetCore.Builder;
+
 
 namespace SmartWater.Infrastructure.Extensions;
 
@@ -24,5 +26,18 @@ public static class ServiceCollectionExtensions
             PostgreSqlExceptionClassifier>();
 
         return services;
+    }
+
+    public static IApplicationBuilder UseInfrastructure(this IApplicationBuilder app)
+    {
+        using var scope = app.ApplicationServices.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        if (dbContext.Database.GetPendingMigrations().Any())
+        {
+            dbContext.Database.Migrate();
+        }
+
+        return app;
     }
 }

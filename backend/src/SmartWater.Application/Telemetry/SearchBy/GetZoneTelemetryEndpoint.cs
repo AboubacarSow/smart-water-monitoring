@@ -33,11 +33,11 @@ public sealed class GetZoneTelemetryEndpoint : ICarterModule
                     return result.Status switch
                     {
                         GetTelemetryStatus.DeviceNotFound =>
-                            Results.NotFound(new { message = "Device not found." }),
+                            Results.NotFound(new { message = "Device with hardware ID " + deviceHardwareId + " not found." }),
                         GetTelemetryStatus.ZoneNotFound =>
                             Results.NotFound(new
                             {
-                                message = "Zone not found for this device."
+                                message = "Zone with hardware ID " + zoneHardwareId + " not found for this device."
                             }),
                         _ => Results.Ok(result.Measurements)
                     };
@@ -45,6 +45,7 @@ public sealed class GetZoneTelemetryEndpoint : ICarterModule
             .WithName("GetZoneTelemetry")
             .WithTags("Telemetry")
             .Produces<IReadOnlyList<GetZoneTelemetryResult>>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status404NotFound);
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status400BadRequest);
     }
 }

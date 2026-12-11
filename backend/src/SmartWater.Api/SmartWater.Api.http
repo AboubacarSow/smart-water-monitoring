@@ -1,15 +1,14 @@
-@Api_HostAddress = http://localhost:5126
+@Api_HostAddress = http://localhost:8080
 
 
 
 ###
-
 POST {{Api_HostAddress}}/api/devices/register
 Accept: application/json
 Content-Type: application/json
 
 {
-  "hardwareId": "ESP32-DEVICE-001",
+  "hardwareId": "ESP32-002",
   "name": "Smart Water Controller",
   "firmwareVersion": "1.0.0",
   "zones": [
@@ -26,10 +25,10 @@ Content-Type: application/json
 
 
 ### Create a Valve Command
-POST {{Api_HostAddress}}/api/devices/ESP32-001/zones/zone-1/valve-commands
+POST {{Api_HostAddress}}/api/devices/ESP32-002/zones/zone-1/valve-commands
 Content-Type: application/json
 
 {
   "targetState": "Open",
-  "expiresAt": "2026-11-27T15:12:00Z"
+  "expiresAt": "2026-12-11T15:12:00Z"
 }
