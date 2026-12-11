@@ -7,13 +7,19 @@ export type LeakEventStatus = "Active" | "Acknowledged" | "Resolved";
 
 export type LeakSeverity = "Low" | "Medium" | "High" | "Critical";
 
+export type ConnectionStatus = 
+ | "Disconnected"  
+ | "Connecting"  
+ | "Connected" 
+ | "Reconnecting";
+
 export type LeakDetectionSource =
   | "PhysicalSensor"
   | "RuleBased"
   | "AnomalyDetection";
 
 export interface TelemetryDto {
-  messageId: string;
+  measurementId: string;
   flowRateLitersPerMinute: number;
   totalVolumeLiters: number;
   measuredAt: string;
