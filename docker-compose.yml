@@ -17,15 +17,16 @@ services:
     image: eclipse-mosquitto:2
     container_name: smart-water-mosquitto
     restart: unless-stopped
+  
 
     volumes:
-      - ./mosquitto/config:/mosquitto/config:ro
+      - ./infrastructure/mosquitto/config:/mosquitto/config:ro
       - mosquitto_data:/mosquitto/data
       - mosquitto_log:/mosquitto/log
 
   api:
     build:
-      context: ..
+      context: .
       dockerfile: backend/src/SmartWater.Api/Dockerfile
     container_name: smart-water-api
     restart: unless-stopped

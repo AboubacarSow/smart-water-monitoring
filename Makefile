@@ -14,44 +14,40 @@ backend run:
 ## Docker commands
 
 ## configuration
-docker compose config:
-	docker compose -f infrastructure/docker-compose.yml config
+config:
+	docker compose  config
 
 
+up --build:
+	docker compose  up -d --build
 
-docker compose up:
-	docker compose -f infrastructure/docker-compose.yml up -d --build
+down :
+	docker compose  down
 
-docker compose down :
-	docker compose -f infrastructure/docker-compose.yml down
+logs :
+	docker compose  logs 
 
-docker compose logs :
-	docker compose -f infrastructure/docker-compose.yml logs -f
+ps:
+	docker compose ps
 
-docker compose ps:
-	docker compose -f infrastructure/docker-compose.yml ps
+build:
+	docker compose  build
 
-docker compose build:
-	docker compose -f infrastructure/docker-compose.yml build
-
-
-docker compose restart:
-	docker compose -f infrastructure/docker-compose.yml restart
+restart:
+	docker compose  restart
 
 
-docker compose stop:
-	docker compose -f infrastructure/docker-compose.yml stop
+stop:
+	docker compose  stop
 
-docker compose stop mosquitto:
-	docker compose -f infrastructure/docker-compose.yml stop mosquitto
+stop mosquitto:
+	docker compose  stop mosquitto
 
 
-docker compose start mosquitto:
-	docker compose -f infrastructure/docker-compose.yml start mosquitto
+start mosquitto:
+	docker compose  start mosquitto
 
-docker compose start:
-	docker compose -f infrastructure/docker-compose.yml start
 
-docker compose clean:
-	docker compose -f infrastructure/docker-compose.yml down --volumes --remove-orphans
+clean:
+	docker compose  down --volumes --remove-orphans
 

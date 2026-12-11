@@ -3,8 +3,8 @@ name: Smart Water Monitoring
 services:
   postgres:
     environment:
-      POSTGRES_DB: smart_waterdb
-      POSTGRES_USER: smart_water_app
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "5433:5432"
@@ -18,9 +18,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__SmartWater: "Host=postgres;Port=5432;Database=smart_waterdb;Username=smart_water_app;Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__SmartWater: "Host=postgres;Port=5432;Database=smart_waterdb;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
       Mqtt__Host: mosquitto
       Mqtt__Port: 1883
       Mqtt__ClientId: smart-water-api
+      Cors__AllowedOrigins: ${CORS_DASHBOARD_ORIGINS}
+      
     ports:
       - "8080:8080"
