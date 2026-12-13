@@ -375,6 +375,545 @@
   color: var(--muted);
 }
 
+.valve-controls {
+  margin-top: 1rem;
+}
+
+.valve-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.valve-actions button {
+  flex: 1;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.valve-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.command-feedback {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.command-feedback.success {
+  color: #16a34a;
+}
+
+.command-feedback.error {
+  color: #dc2626;
+}
+
+
+
+.command-history {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.history-heading,
+.history-toolbar,
+.command-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.history-toggle {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.history-toggle:hover {
+  background: var(--surface-hover);
+}
+
+.history-content {
+  margin-top: 14px;
+}
+
+.history-toolbar {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.history-toolbar .refresh-button {
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+.command-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.command-item {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.command-target {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.command-target strong {
+  font-size: 13px;
+}
+
+.command-id {
+  color: var(--muted);
+  font-family: monospace;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.command-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.command-status.pending {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.command-status.acknowledged {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.command-status.executed {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.command-status.failed {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.command-status.expired {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.command-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.command-dates > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.command-dates span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.command-dates time {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.history-message {
+  padding: 14px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.history-error,
+.command-failure {
+  color: var(--danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.command-failure {
+  margin: 12px 0 0;
+  padding: 9px;
+  border-radius: 6px;
+  background: var(--danger-soft);
+}
+
+
+
+/* Theme toggle */
+
+.theme-toggle {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.theme-toggle:hover {
+  background: var(--surface-hover);
+}
+/* Distinct valve actions */
+
+.valve-actions button {
+  flex: 1;
+  padding: 11px 14px;
+  border: none;
+  border-radius: 8px;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.valve-actions .open-valve-button {
+  background: var(--open-button);
+}
+
+.valve-actions .open-valve-button:hover:not(:disabled) {
+  background: var(--open-button-hover);
+}
+
+.valve-actions .close-valve-button {
+  background: var(--close-button);
+}
+
+.valve-actions .close-valve-button:hover:not(:disabled) {
+  background: var(--close-button-hover);
+}
+
+.valve-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Reported valve state */
+
+.valve-state {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.valve-state.open {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.valve-state.closed {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.valve-state.unknown,
+.valve-state.unavailable {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+/* Command notification */
+
+.command-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1000;
+  width: min(380px, calc(100vw - 32px));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--success);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 15%);
+  animation: toast-enter 0.2s ease-out;
+}
+
+.command-toast.error {
+  border-left-color: var(--danger);
+}
+
+.command-toast strong {
+  font-size: 13px;
+}
+
+.command-toast p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.toast-close {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.valve-details {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.section-heading h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.valve-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.valve-details-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.valve-details-grid strong {
+  font-size: 0.85rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.details-message {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.details-message.error {
+  color: var(--danger);
+}
+
+.valve-state.unknown {
+  background: var(--surface-hover);
+  color: var(--muted);
+}
+
+.view-details-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.view-details-button:hover {
+  background: var(--surface-hover);
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 50%);
+  backdrop-filter: blur(3px);
+}
+
+.valve-details-modal {
+  width: min(100%, 520px);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 25%);
+  animation: modal-enter 0.2s ease-out;
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.modal-header p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.modal-close-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: var(--surface-hover);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.modal-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.modal-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.modal-detail-item > span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.modal-detail-item > strong {
+  font-size: 0.9rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 480px) {
+  .modal-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .command-toast {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .header-actions {
+    flex-wrap: wrap;
+  }
+}
+
+
+@media (max-width: 430px) {
+  .command-item-header {
+    align-items: flex-start;
+  }
+
+  .command-dates {
+    grid-template-columns: 1fr;
+  }
+}
+
+
 .measurement-time {
   text-align: right;
   color: var(--muted);

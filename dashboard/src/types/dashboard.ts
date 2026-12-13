@@ -1,7 +1,7 @@
+import type { ValveState } from "./valveCommand";
 
 export type DeviceStatus = "Offline" | "Online" | "Unknown";
 
-export type ValveState = "Unknown" | "Open" | "Closed";
 
 export type LeakEventStatus = "Active" | "Acknowledged" | "Resolved";
 

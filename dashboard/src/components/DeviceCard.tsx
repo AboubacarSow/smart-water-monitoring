@@ -55,7 +55,11 @@ export default function DeviceCard({ device }: Props) {
         ) : (
           <div className="zones-grid">
             {device.zones.map((zone) => (
-              <ZoneCard key={zone.hardwareId} zone={zone} />
+              <ZoneCard 
+                key={zone.hardwareId} 
+                deviceHardwareId={device.hardwareId} 
+                zone={zone} 
+              />
             ))}
           </div>
         )}
