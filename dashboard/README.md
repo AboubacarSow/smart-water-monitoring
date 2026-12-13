@@ -1,4 +1,28 @@
-# React + TypeScript + Vite
+# Smart Water Monitoring Dashboard
+
+## Run with Docker Compose
+
+From the repository root, configure the API URL used by the browser:
+
+```env
+VITE_API_BASE_URL=http://localhost:8080
+```
+
+Add it to the root `.env` file, then start the services:
+
+```sh
+docker compose up --build
+```
+
+The dashboard is available at <http://localhost:3000>. `VITE_API_BASE_URL`
+is embedded into the frontend during the image build, so rebuild the dashboard
+after changing it. For remote deployments, set it to an API URL reachable from
+the user's browser.
+
+## Development
+
+The project uses React, TypeScript, and Vite. Run `npm ci` and `npm run dev`
+from this directory for local development.
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
