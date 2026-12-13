@@ -1,0 +1,7 @@
+{
+  "name": "Infrastructure",
+  "version": "1.0.0",
+  "description": "ESP32 hardware and communication adapters",
+  "frameworks": "*",
+  "platforms": "*"
+}
