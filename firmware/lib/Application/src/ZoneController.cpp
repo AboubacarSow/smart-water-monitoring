@@ -80,6 +80,19 @@ ResetLockoutResult ZoneController::requestLockoutReset() {
 
     return ResetLockoutResult::ResetSucceeded;
 }
+CloseRequestResult ZoneController::requestClose() {
+    if (valveControl.close()) {
+        zone.setValveState(ValveState::Closed);
+        return CloseRequestResult::Closed;
+    }
+
+    zone.setActuatorStatus(ActuatorStatus::Fault);
+    return CloseRequestResult::ClosureFailed;
+}
+
+ValveState ZoneController::getValveState() const {
+    return zone.getValveState();
+}
 
 ActuatorRecoveryResult ZoneController::requestActuatorRecovery() {
     const SafetyDecision decision =

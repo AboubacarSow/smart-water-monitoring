@@ -1,6 +1,7 @@
 #include <unity.h>
 
 #include "ZoneController.h"
+#include "CloseRequestResult.h"
 
 class MockValveControl : public IValveControl {
 public:
@@ -496,6 +497,131 @@ void test_actuator_recovery_does_not_clear_leak_lockout() {
     TEST_ASSERT_EQUAL(0, valve.closeCalls);
 }
 
+
+void test_close_request_succeeds_and_updates_valve_state() {
+    Zone zone(ZoneId::Zone1);
+    zone.setValveState(ValveState::Open);
+
+    MockValveControl valve;
+    ZoneController controller(zone, safetyManager, valve);
+
+    const auto result = controller.requestClose();
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(CloseRequestResult::Closed),
+        static_cast<int>(result)
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ValveState::Closed),
+        static_cast<int>(zone.getValveState())
+    );
+
+    TEST_ASSERT_EQUAL(1, valve.closeCalls);
+    TEST_ASSERT_EQUAL(0, valve.openCalls);
+}
+
+void test_close_request_failure_marks_actuator_fault() {
+    Zone zone(ZoneId::Zone1);
+    zone.setValveState(ValveState::Open);
+    zone.setActuatorStatus(ActuatorStatus::Healthy);
+
+    MockValveControl valve;
+    valve.closeResult = false;
+
+    ZoneController controller(zone, safetyManager, valve);
+
+    const auto result = controller.requestClose();
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(CloseRequestResult::ClosureFailed),
+        static_cast<int>(result)
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ActuatorStatus::Fault),
+        static_cast<int>(zone.getActuatorStatus())
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ValveState::Open),
+        static_cast<int>(zone.getValveState())
+    );
+
+    TEST_ASSERT_EQUAL(1, valve.closeCalls);
+}
+
+void test_close_request_preserves_lockout() {
+    Zone zone(ZoneId::Zone1);
+    zone.setState(ZoneState::Lockout);
+    zone.setLeakStatus(LeakStatus::Wet);
+    zone.setValveState(ValveState::Open);
+
+    MockValveControl valve;
+    ZoneController controller(zone, safetyManager, valve);
+
+    const auto result = controller.requestClose();
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(CloseRequestResult::Closed),
+        static_cast<int>(result)
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ZoneState::Lockout),
+        static_cast<int>(zone.getState())
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(LeakStatus::Wet),
+        static_cast<int>(zone.getLeakStatus())
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ValveState::Closed),
+        static_cast<int>(zone.getValveState())
+    );
+}
+
+void test_close_request_failure_preserves_zone_state_and_leak_status() {
+    Zone zone(ZoneId::Zone1);
+    zone.setState(ZoneState::Lockout);
+    zone.setLeakStatus(LeakStatus::Wet);
+    zone.setValveState(ValveState::Open);
+
+    MockValveControl valve;
+    valve.closeResult = false;
+
+    ZoneController controller(zone, safetyManager, valve);
+
+    const auto result = controller.requestClose();
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(CloseRequestResult::ClosureFailed),
+        static_cast<int>(result)
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ZoneState::Lockout),
+        static_cast<int>(zone.getState())
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(LeakStatus::Wet),
+        static_cast<int>(zone.getLeakStatus())
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ValveState::Open),
+        static_cast<int>(zone.getValveState())
+    );
+
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ActuatorStatus::Fault),
+        static_cast<int>(zone.getActuatorStatus())
+    );
+}
+
 void run_zone_controller_tests() {
 
     RUN_TEST(test_wet_sensor_closes_valve_and_enters_lockout);
@@ -518,5 +644,9 @@ void run_zone_controller_tests() {
     RUN_TEST(test_actuator_recovery_rejected_when_actuator_outside_faulty);
     RUN_TEST(test_actuator_recovery_changes_fault_to_healthy);
     RUN_TEST(test_actuator_recovery_does_not_clear_leak_lockout);
+    RUN_TEST(test_close_request_succeeds_and_updates_valve_state);
+    RUN_TEST(test_close_request_failure_marks_actuator_fault);
+    RUN_TEST(test_close_request_preserves_lockout);
+    RUN_TEST(test_close_request_failure_preserves_zone_state_and_leak_status);
 
 }

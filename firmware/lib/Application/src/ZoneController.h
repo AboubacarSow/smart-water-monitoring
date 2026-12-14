@@ -7,6 +7,7 @@
 #include "OpenRequestResult.h"
 #include "ResetLockoutResult.h"
 #include "ActuatorRecoveryResult.h"
+#include "CloseRequestResult.h"
 
 class ZoneController {
 public:
@@ -20,6 +21,8 @@ public:
     OpenRequestResult requestOpen();
     ResetLockoutResult requestLockoutReset();
     ActuatorRecoveryResult requestActuatorRecovery();
+    CloseRequestResult requestClose();
+    ValveState getValveState() const;
 
 private:
     Zone& zone;
