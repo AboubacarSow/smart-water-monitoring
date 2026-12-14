@@ -13,7 +13,7 @@ The current repository contains:
 - MQTT ingestion and an outbox-based MQTT publisher
 - PostgreSQL persistence with EF Core migrations
 - Docker Compose definitions for PostgreSQL and Mosquitto
-- An ESP32/PlatformIO firmware skeleton
+- ESP32/PlatformIO firmware with Wi-Fi, MQTT command handling, and valve control
 - xUnit tests for domain and application behavior
 
 The `dashboard/` and `simulator/` directories are currently placeholders.
@@ -172,7 +172,7 @@ Content-Type: application/json
 The command is persisted and published by the outbox dispatcher to:
 
 ```text
-smartwater/v1/devices/ESP32-001/commands
+smartwater/v1/devices/ESP32-DEVICE-001/commands
 ```
 
 ## Firmware
@@ -189,8 +189,19 @@ pio run --target upload
 pio device monitor
 ```
 
-The current firmware demonstrates startup and serial initialization; MQTT
-topics and sensor/valve hardware integration remain to be implemented.
+The firmware subscribes to the configured device's `commands` topic, validates
+command schema and expiry, routes `Open`/`Closed` requests to the matching zone
+controller, and publishes `Acknowledged` followed by `Executed` or `Failed` to
+the `commands/ack` topic. It reports device availability and valve state, and
+provides matching MQTT reports for telemetry and leak events. Telemetry and
+leak events need flow-meter and leak-sensor readings, which are not connected
+in the current firmware. It requires a synchronized system clock to publish
+time-stamped reports and execute commands safely.
+
+Set `MqttClientId` in `firmware/src/config/NetworkConfig.h` to the registered
+device hardware ID. Set `Zone1HardwareId` and `Zone2HardwareId` in
+`firmware/include/config/HardwareConfig.h` to the registered zone hardware IDs.
+The MQTT client ID and zone IDs must match the IDs used by the backend.
 
 ## Tests
 
