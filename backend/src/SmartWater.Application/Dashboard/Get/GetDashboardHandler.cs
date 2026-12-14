@@ -73,36 +73,38 @@ public sealed class GetDashboardQueryHandler
             : await _context.FlowMeasurements
                 .AsNoTracking()
                 .Where(x => zoneIds.Contains(x.ZoneId))
-                .GroupBy(x => x.ZoneId)
-                .Select(group => group
-                    .OrderByDescending(x => x.MeasuredAt)
-                    .Select(x => new
-                    {
-                        x.ZoneId,
-                        Measurement = new TelemetryDto(
-                            x.MessageId,
-                            x.FlowRateLitersPerMinute,
-                            x.TotalVolumeLiters,
-                            x.MeasuredAt)
-                    })
-                    .First())
+                .OrderBy(x => x.MeasuredAt)
+                .Select(x => new
+                {
+                    x.ZoneId,
+                    Measurement = new TelemetryDto(
+                        x.MessageId,
+                        x.FlowRateLitersPerMinute,
+                        x.TotalVolumeLiters,
+                        x.MeasuredAt)
+                })
                 .ToListAsync(cancellationToken);
 
         var valvesByZone = valves.ToDictionary(x => x.ZoneId);
-        var measurementsByZone = measurements.ToDictionary(x => x.ZoneId);
+        var measurementsByZone = measurements
+            .GroupBy(x => x.ZoneId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<TelemetryDto>)group
+                    .Select(x => x.Measurement)
+                    .ToList());
         var zonesByDevice = zones
             .GroupBy(x => x.DeviceId)
             .ToDictionary(
                 group => group.Key,
-                group => (IReadOnlyList<DeviceZoneDto>)group
+                group => (IReadOnlyList<DeviceZoneWithAllTelemetryDto>)group
                     .Select(zone =>
                     {
                         valvesByZone.TryGetValue(zone.Id, out var valve);
-                        measurementsByZone.TryGetValue(
-                            zone.Id,
-                            out var measurement);
+                        var zoneMeasurements = measurementsByZone
+                            .GetValueOrDefault(zone.Id, Array.Empty<TelemetryDto>());
 
-                        return new DeviceZoneDto(
+                        return new DeviceZoneWithAllTelemetryDto(
                             zone.HardwareZoneId,
                             zone.Name,
                             zone.IsEnabled,
@@ -111,7 +113,8 @@ public sealed class GetDashboardQueryHandler
                                 : new ValveReportedStateDto(
                                     valve.ReportedState,
                                     valve.LastReportedAt),
-                            measurement?.Measurement);
+                            zoneMeasurements.LastOrDefault(),
+                            zoneMeasurements);
                     })
                     .ToList());
 
@@ -124,7 +127,7 @@ public sealed class GetDashboardQueryHandler
                 device.LastSeenAt,
                 zonesByDevice.GetValueOrDefault(
                     device.Id,
-                    Array.Empty<DeviceZoneDto>())))
+                    Array.Empty<DeviceZoneWithAllTelemetryDto>())))
             .ToList();
 
         var activeLeakStatuses = new[]

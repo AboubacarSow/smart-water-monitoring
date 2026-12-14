@@ -22,6 +22,13 @@ public sealed record DeviceZoneDto(
     bool IsEnabled,
     ValveReportedStateDto? Valve,
     TelemetryDto? LatestMeasurement);
+public sealed record DeviceZoneWithAllTelemetryDto(
+    string HardwareId,
+    string Name,
+    bool IsEnabled,
+    ValveReportedStateDto? Valve,
+    TelemetryDto? LatestMeasurement,
+    IReadOnlyList<TelemetryDto> Measurements);
 
 public sealed record DashboardDeviceDto(
     string HardwareId,
@@ -29,7 +36,7 @@ public sealed record DashboardDeviceDto(
     string? FirmwareVersion,
     DeviceStatus Status,
     DateTimeOffset? LastSeenAt,
-    IReadOnlyList<DeviceZoneDto> Zones);
+    IReadOnlyList<DeviceZoneWithAllTelemetryDto> Zones);
 
 public sealed record DeviceDto(
     Guid Id,

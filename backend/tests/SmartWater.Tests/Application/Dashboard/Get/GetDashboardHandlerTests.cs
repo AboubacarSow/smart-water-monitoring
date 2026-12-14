@@ -26,7 +26,7 @@ public sealed class GetDashboardHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ReturnsZonesWithoutValvesAndLatestTelemetry()
+    public async Task Handle_ReturnsZonesWithLatestAndAllTelemetry()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
         var device = Device.Register("device-1", "Main", Start);
@@ -45,8 +45,8 @@ public sealed class GetDashboardHandlerTests
         database.DbContext.Valves.Add(valve);
         database.DbContext.ValveCommands.Add(valveCommand);
         database.DbContext.FlowMeasurements.AddRange(
-            Measurement(device, garden, Start.AddMinutes(1), 1),
-            Measurement(device, garden, Start.AddMinutes(2), 2));
+            Measurement(device, garden, Start.AddMinutes(2), 2),
+            Measurement(device, garden, Start.AddMinutes(1), 1));
         await database.DbContext.SaveChangesAsync();
 
         var result = await new GetDashboardQueryHandler(database.DbContext)
@@ -64,12 +64,16 @@ public sealed class GetDashboardHandlerTests
             Start.AddMinutes(2),
             gardenResult.LatestMeasurement?.MeasuredAt);
         Assert.Equal(2, gardenResult.LatestMeasurement?.FlowRateLitersPerMinute);
+        Assert.Equal(
+            new[] { Start.AddMinutes(1), Start.AddMinutes(2) },
+            gardenResult.Measurements.Select(x => x.MeasuredAt));
 
         var kitchenResult = Assert.Single(
             dashboardDevice.Zones,
             zone => zone.HardwareId == "zone-2");
         Assert.Null(kitchenResult.Valve);
         Assert.Null(kitchenResult.LatestMeasurement);
+        Assert.Empty(kitchenResult.Measurements);
     }
 
     [Fact]
