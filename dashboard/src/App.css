@@ -1,4 +1,3 @@
-
 #root {
   min-height: 100vh;
 }
@@ -8,6 +7,9 @@
 }
 
 .dashboard-header {
+  position: sticky;
+  top: 0;
+  z-index: 900;
   min-height: 76px;
   padding: 0 5%;
   display: flex;
@@ -16,6 +18,18 @@
   gap: 24px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+}
+
+.device-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
 }
 
 .brand,
@@ -167,6 +181,7 @@
   line-height: 1.2;
   font-weight: 750;
   letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-description {
@@ -230,11 +245,14 @@
 
 .device-hardware-id,
 .zone-hardware-id {
-  display: block;
-  margin-top: 6px;
   color: var(--muted);
   font-size: 12px;
   font-family: monospace;
+}
+
+.device-hardware-id {
+  display: block;
+  margin-top: 6px;
 }
 
 .device-metadata {
@@ -288,6 +306,20 @@
   padding-top: 18px;
 }
 
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.section-heading h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
 .section-heading h4 {
   margin: 0;
   font-size: 14px;
@@ -301,28 +333,104 @@
 .zones-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
   margin-top: 14px;
 }
 
+/* Refined Zone Card */
 .zone-card {
   min-width: 0;
-  padding: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface-subtle);
+  transition: border-color 0.2s ease;
 }
 
+.zone-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.zone-card.is-disabled {
+  opacity: 0.72;
+}
+
+.zone-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zone-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.zone-title-group h4,
 .zone-header h4 {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
+  font-weight: 650;
 }
 
+.zone-substatus {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Unified Valve Pill */
+.valve-pill {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.valve-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.valve-pill.open {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.valve-pill.closed {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.valve-pill.unknown,
+.valve-pill.unavailable {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+/* Telemetry Strip */
 .zone-metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  padding: 20px 0;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .metric {
@@ -332,9 +440,19 @@
   gap: 5px;
 }
 
+.metric-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
 .metric strong {
-  font-size: 23px;
-  letter-spacing: -0.6px;
+  font-size: 28px;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.8px;
+  font-variant-numeric: tabular-nums;
 }
 
 .metric-unit {
@@ -342,125 +460,93 @@
   font-size: 11px;
 }
 
-.zone-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 13px;
-  border-top: 1px solid var(--border);
+.flow-sparkline {
+  margin-top: 4px;
+  color: var(--accent);
+  opacity: 0.85;
 }
 
-.valve-information,
-.measurement-time {
+/* Valve Controls & Utility Bar */
+.valve-controls {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.valve-state {
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.valve-state.open {
-  color: var(--success);
-}
-
-.valve-state.closed {
-  color: var(--text);
-}
-
-.valve-state.unknown,
-.valve-state.unavailable {
-  color: var(--muted);
-}
-
-.valve-controls {
-  margin-top: 1rem;
+  gap: 12px;
 }
 
 .valve-actions {
-  display: flex;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
 .valve-actions button {
-  flex: 1;
-  padding: 0.65rem 1rem;
-  border: 1px solid var(--border-color);
+  padding: 11px 14px;
+  border: none;
   border-radius: 8px;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
-  font-weight: 600;
+  transition: background 0.2s ease, opacity 0.2s ease, transform 0.1s ease;
+}
+
+.valve-actions .open-valve-button {
+  background: var(--open-button);
+}
+
+.valve-actions .open-valve-button:hover:not(:disabled) {
+  background: var(--open-button-hover);
+}
+
+.valve-actions .close-valve-button {
+  background: var(--close-button);
+}
+
+.valve-actions .close-valve-button:hover:not(:disabled) {
+  background: var(--close-button-hover);
 }
 
 .valve-actions button:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-.command-feedback {
-  margin-top: 0.75rem;
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
-}
-
-.command-feedback.success {
-  color: #16a34a;
-}
-
-.command-feedback.error {
-  color: #dc2626;
-}
-
-
-
-.command-history {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-}
-
-.history-heading,
-.history-toolbar,
-.command-item-header {
+.zone-utility-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-top: 2px;
 }
 
-.history-toggle {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--accent);
+.ghost-link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
   font: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 
-.history-toggle:hover {
+.ghost-link-button:hover:not(:disabled) {
+  color: var(--text);
   background: var(--surface-hover);
 }
 
-.history-content {
-  margin-top: 14px;
+.ghost-link-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-.history-toolbar {
-  margin-bottom: 10px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.history-toolbar .refresh-button {
-  padding: 6px 10px;
-  font-size: 11px;
-}
-
+/* Command History List (used inside history modal) */
 .command-list {
   display: flex;
   flex-direction: column;
@@ -474,31 +560,28 @@
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--surface-subtle);
 }
 
-.command-target {
+.command-item-header {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.command-target strong {
-  font-size: 13px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .command-id {
+  margin-left: 8px;
   color: var(--muted);
   font-family: monospace;
-  font-size: 10px;
+  font-size: 11px;
   overflow-wrap: anywhere;
 }
 
 .command-status {
   display: inline-flex;
   align-items: center;
-  padding: 5px 9px;
+  padding: 4px 9px;
   border-radius: 20px;
   font-size: 10px;
   font-weight: 700;
@@ -531,54 +614,25 @@
 }
 
 .command-dates {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.command-dates > div {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.command-dates span {
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
   color: var(--muted);
-  font-size: 10px;
-}
-
-.command-dates time {
   font-size: 11px;
-  overflow-wrap: anywhere;
 }
 
-.history-message {
-  padding: 14px 10px;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
-}
-
-.history-error,
 .command-failure {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--danger-soft);
   color: var(--danger);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 
-.command-failure {
-  margin: 12px 0 0;
-  padding: 9px;
-  border-radius: 6px;
-  background: var(--danger-soft);
-}
-
-
-
 /* Theme toggle */
-
 .theme-toggle {
   width: 38px;
   height: 38px;
@@ -596,72 +650,8 @@
 .theme-toggle:hover {
   background: var(--surface-hover);
 }
-/* Distinct valve actions */
 
-.valve-actions button {
-  flex: 1;
-  padding: 11px 14px;
-  border: none;
-  border-radius: 8px;
-  color: #ffffff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease, opacity 0.2s ease;
-}
-
-.valve-actions .open-valve-button {
-  background: var(--open-button);
-}
-
-.valve-actions .open-valve-button:hover:not(:disabled) {
-  background: var(--open-button-hover);
-}
-
-.valve-actions .close-valve-button {
-  background: var(--close-button);
-}
-
-.valve-actions .close-valve-button:hover:not(:disabled) {
-  background: var(--close-button-hover);
-}
-
-.valve-actions button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Reported valve state */
-
-.valve-state {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  padding: 5px 10px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.valve-state.open {
-  background: var(--success-soft);
-  color: var(--success);
-}
-
-.valve-state.closed {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.valve-state.unknown,
-.valve-state.unavailable {
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-
-/* Command notification */
-
+/* Command notification toast */
 .command-toast {
   position: fixed;
   right: 24px;
@@ -669,33 +659,22 @@
   z-index: 1000;
   width: min(380px, calc(100vw - 32px));
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
   border-left: 4px solid var(--success);
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
+  font-size: 13px;
   box-shadow: 0 8px 30px rgb(0 0 0 / 15%);
   animation: toast-enter 0.2s ease-out;
 }
 
 .command-toast.error {
   border-left-color: var(--danger);
-}
-
-.command-toast strong {
-  font-size: 13px;
-}
-
-.command-toast p {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
 .toast-close {
@@ -708,46 +687,7 @@
   cursor: pointer;
 }
 
-.valve-details {
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-}
-
-.section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.section-heading h3 {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-
-.valve-details-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.valve-details-grid > div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  min-width: 0;
-}
-
-.valve-details-grid strong {
-  font-size: 0.85rem;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-  color: var(--text);
-}
-
+/* Modals (Valve Details & Command History) */
 .details-message {
   color: var(--muted);
   font-size: 0.85rem;
@@ -755,31 +695,6 @@
 
 .details-message.error {
   color: var(--danger);
-}
-
-.valve-state.unknown {
-  background: var(--surface-hover);
-  color: var(--muted);
-}
-
-.view-details-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 0.55rem 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.85rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.view-details-button:hover {
-  background: var(--surface-hover);
 }
 
 .modal-overlay {
@@ -795,7 +710,7 @@
 }
 
 .valve-details-modal {
-  width: min(100%, 520px);
+  width: min(100%, 540px);
   max-height: 85vh;
   overflow-y: auto;
   padding: 1.5rem;
@@ -824,6 +739,12 @@
   margin: 0.35rem 0 0;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .modal-close-button {
@@ -873,53 +794,18 @@
   }
 }
 
-@media (max-width: 480px) {
-  .modal-details-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 @keyframes toast-enter {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-@media (max-width: 600px) {
-  .command-toast {
-    right: 16px;
-    bottom: 16px;
-  }
-
-  .header-actions {
-    flex-wrap: wrap;
-  }
-}
-
-
-@media (max-width: 430px) {
-  .command-item-header {
-    align-items: flex-start;
-  }
-
-  .command-dates {
-    grid-template-columns: 1fr;
-  }
-}
-
-
-.measurement-time {
-  text-align: right;
-  color: var(--muted);
-  font-size: 11px;
-}
-
+/* Leak Events Panel */
 .panel {
   padding: 22px;
 }
@@ -1048,6 +934,7 @@
   text-align: center;
 }
 
+/* Responsive Breakpoints */
 @media (max-width: 1000px) {
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1064,6 +951,7 @@
   .header-actions {
     width: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
   }
 
   .dashboard-content {
@@ -1083,13 +971,18 @@
   .zones-grid {
     grid-template-columns: 1fr;
   }
+}
 
-  .zone-footer {
-    flex-direction: column;
+@media (max-width: 600px) {
+  .command-toast {
+    right: 16px;
+    bottom: 16px;
   }
+}
 
-  .measurement-time {
-    text-align: left;
+@media (max-width: 480px) {
+  .modal-details-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1114,6 +1007,10 @@
   }
 
   .leak-item {
+    align-items: flex-start;
+  }
+
+  .command-item-header {
     align-items: flex-start;
   }
 }

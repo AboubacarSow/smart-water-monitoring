@@ -1,22 +1,19 @@
-
 import { useEffect, useState } from "react";
 import type { DeviceZoneDto } from "../types/dashboard";
 import type { ValveCommandDto, ValveState } from "../types/valveCommand";
 import { valveCommandApi } from "../api/valveCommandApi";
 import type { ValveDto, ValveReportedState } from "../types/valve";
 import { valveApi } from "../api/valveApi";
-import { Eye, X } from "lucide-react";
+import { Eye, History, RefreshCw, X } from "lucide-react";
 
 interface Props {
-  deviceHardwareId: string,
+  deviceHardwareId: string;
   zone: DeviceZoneDto;
 }
 
 function formatDate(value: string | null): string {
   if (!value) return "Not reported";
-
   const date = new Date(value);
-
   if (Number.isNaN(date.getTime())) return "Invalid date";
 
   return new Intl.DateTimeFormat(undefined, {
@@ -25,38 +22,73 @@ function formatDate(value: string | null): string {
   }).format(date);
 }
 
-
-
 function formatCommandId(value: string): string {
   return value.length > 12 ? `${value.slice(0, 8)}...` : value;
 }
 
-export default function ZoneCard({
-  deviceHardwareId,
-  zone }: Props) {
-  const measurement = zone.latestMeasurement;
-  const [showValveDetails, setShowValveDetails] = useState(false);
+function FlowSparkline({ points }: { points: number[] }) {
+  if (points.length < 2) return null;
 
+  const max = Math.max(...points, 1);
+  const min = Math.min(...points, 0);
+  const range = max - min || 1;
+  const width = 96;
+  const height = 26;
+
+  const coords = points
+    .map((val, idx) => {
+      const x = (idx / (points.length - 1)) * width;
+      const y = height - ((val - min) / range) * (height - 6) - 3;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      className="flow-sparkline"
+      aria-hidden="true"
+    >
+      <polyline
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={coords}
+      />
+    </svg>
+  );
+}
+
+export default function ZoneCard({ deviceHardwareId, zone }: Props) {
+  const measurement = zone.latestMeasurement;
+  const flowMeasurements = [...zone.measurements].sort(
+    (a, b) =>
+      new Date(a.measuredAt).getTime() - new Date(b.measuredAt).getTime(),
+  );
+
+  const [showValveDetails, setShowValveDetails] = useState(false);
   const [valveDetails, setValveDetails] = useState<ValveDto | null>(null);
   const [valveDetailsLoading, setValveDetailsLoading] = useState(true);
-  const [valveDetailsError, setValveDetailsError] = useState<string | null>(null);
+  const [valveDetailsError, setValveDetailsError] = useState<string | null>(
+    null,
+  );
+
   const valveState: ValveReportedState =
-    valveDetails?.reportedState ??
-    zone.valve?.reportedState ??
-    "Unknown";
+    valveDetails?.reportedState ?? zone.valve?.reportedState ?? "Unknown";
 
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [feedbackType, setFeedbackType] = useState<
-    "success" | "error" | null
-  >(null);
+  const [feedbackType, setFeedbackType] = useState<"success" | "error" | null>(
+    null,
+  );
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [commands, setCommands] = useState<ValveCommandDto[]>([]);
-
-
 
   async function handleValveCommand(targetState: ValveState) {
     setLoading(true);
@@ -64,9 +96,7 @@ export default function ZoneCard({
     setFeedbackType(null);
 
     try {
-      const expiresAt = new Date(
-        Date.now() + 60_000,
-      ).toISOString();
+      const expiresAt = new Date(Date.now() + 60_000).toISOString();
 
       const result = await valveCommandApi.registerValveCommand(
         deviceHardwareId,
@@ -78,27 +108,20 @@ export default function ZoneCard({
       );
 
       if (result.status === "Registered") {
-        setFeedback(
-          `Command registered successfully. Command ID: ${result.commandId}`,
-        );
+        setFeedback(`Command queued (${formatCommandId(result.commandId)})`);
         setFeedbackType("success");
       } else {
-        setFeedback(`Command registration failed: ${result.status}`);
+        setFeedback(`Registration failed: ${result.status}`);
         setFeedbackType("error");
       }
     } catch (error) {
       console.error("Valve command registration failed:", error);
-
-      setFeedback(
-        "Unable to register valve command. Please try again.",
-      );
+      setFeedback("Unable to register valve command.");
       setFeedbackType("error");
     } finally {
       setLoading(false);
     }
   }
-
-
 
   async function loadCommandHistory() {
     setHistoryLoading(true);
@@ -110,36 +133,24 @@ export default function ZoneCard({
         zone.hardwareId,
         10,
       );
-
       setCommands(result);
     } catch (error) {
       console.error("Failed to load valve command history:", error);
-      setHistoryError("Unable to load command history. Please try again.");
+      setHistoryError("Unable to load command history.");
     } finally {
       setHistoryLoading(false);
     }
   }
 
-  async function toggleCommandHistory() {
-    if (historyOpen) {
-      setHistoryOpen(false);
-      return;
-    }
-
+  async function openCommandHistory() {
     setHistoryOpen(true);
     await loadCommandHistory();
   }
 
-
-
   const sortedCommands = [...commands].sort(
     (a, b) =>
-      new Date(b.createdAt).getTime() -
-      new Date(a.createdAt).getTime(),
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
-
-
-
 
   useEffect(() => {
     let cancelled = false;
@@ -153,148 +164,124 @@ export default function ZoneCard({
           deviceHardwareId,
           zone.hardwareId,
         );
-
-        if (!cancelled) {
-          setValveDetails(result);
-        }
+        if (!cancelled) setValveDetails(result);
       } catch (error) {
         console.error("Failed to load valve details:", error);
-
         if (!cancelled) {
           setValveDetails(null);
           setValveDetailsError("Unable to load valve details.");
         }
       } finally {
-        if (!cancelled) {
-          setValveDetailsLoading(false);
-        }
+        if (!cancelled) setValveDetailsLoading(false);
       }
     }
 
     void loadValveDetails();
-
     return () => {
       cancelled = true;
     };
   }, [deviceHardwareId, zone.hardwareId]);
 
   return (
-    <article className="zone-card">
+    <article className={`zone-card ${!zone.isEnabled ? "is-disabled" : ""}`}>
+      {/* 1. Clean Header: Identity + Single Authoritative Valve Status */}
       <div className="zone-header">
         <div>
-          <h4>{zone.name}</h4>
-          <span className="zone-hardware-id">{zone.hardwareId}</span>
+          <div className="zone-title-group">
+            <h4>{zone.name}</h4>
+            <span className="zone-hardware-id">{zone.hardwareId}</span>
+          </div>
+          <span className="zone-substatus">
+            {zone.isEnabled ? "Monitoring active" : "Zone disabled"} · Updated{" "}
+            {formatDate(measurement?.measuredAt ?? null)}
+          </span>
         </div>
 
-        <span
-          className={`status-badge ${zone.isEnabled ? "enabled" : "disabled"}`}
-        >
-          {zone.isEnabled ? "Enabled" : "Disabled"}
+        <span className={`valve-pill ${valveState.toLowerCase()}`}>
+          <span className="valve-dot" />
+          Valve: {valveState}
         </span>
       </div>
 
       <div className="zone-metrics">
         <div className="metric">
           <span className="metric-label">Flow rate</span>
-          <strong>
-            {measurement
-              ? `${measurement.flowRateLitersPerMinute.toFixed(2)}`
-              : "—"}
-          </strong>
-          <span className="metric-unit">L/min</span>
+          <div className="metric-value-row">
+            <strong>
+              {measurement
+                ? measurement.flowRateLitersPerMinute.toFixed(2)
+                : "—"}
+            </strong>
+            <span className="metric-unit">L/min</span>
+          </div>
+          <FlowSparkline
+            points={flowMeasurements.map(
+              (item) => item.flowRateLitersPerMinute,
+            )}
+          />
         </div>
 
         <div className="metric">
           <span className="metric-label">Total volume</span>
-          <strong>
-            {measurement
-              ? measurement.totalVolumeLiters.toFixed(2)
-              : "—"}
-          </strong>
-          <span className="metric-unit">Liters</span>
-        </div>
-      </div>
-
-      <div className="valve-details">
-        <div className="section-heading">
-          <h3>Valve details</h3>
-          <span className={`valve-state ${valveState.toLowerCase()}`}>
-            {valveState}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="view-details-button"
-          onClick={() => setShowValveDetails(true)}
-        >
-          <Eye size={16} />
-          <span>View details</span>
-        </button>
-
-
-      </div>
-
-      <div className="zone-footer">
-        <div className="valve-information">
-          <span className="metric-label">Reported valve state</span>
-          <span className={`valve-state ${valveState.toLowerCase()}`}>
-            {valveState}
-          </span>
-        </div>
-
-        <div className="measurement-time">
-          <span className="metric-label">Last measurement</span>
-          <span>{formatDate(measurement?.measuredAt ?? null)}</span>
+          <div className="metric-value-row">
+            <strong>
+              {measurement ? measurement.totalVolumeLiters.toFixed(2) : "—"}
+            </strong>
+            <span className="metric-unit">Liters</span>
+          </div>
         </div>
       </div>
 
       <div className="valve-controls">
-        <span className="metric-label">Valve controls</span>
-
         <div className="valve-actions">
           <button
             type="button"
             className="open-valve-button"
-            disabled={
-              loading ||
-              !zone.isEnabled ||
-              valveState === "Open"
-            }
+            disabled={loading || !zone.isEnabled || valveState === "Open"}
             onClick={() => void handleValveCommand("Open")}
           >
-            {loading ? "Processing..." : "Open valve"}
+            {loading ? "Sending..." : "Open valve"}
           </button>
 
           <button
             type="button"
             className="close-valve-button"
-            disabled={
-              loading ||
-              !zone.isEnabled ||
-              valveState === "Closed"
-            }
+            disabled={loading || !zone.isEnabled || valveState === "Closed"}
             onClick={() => void handleValveCommand("Closed")}
           >
-            {loading ? "Processing..." : "Close valve"}
+            {loading ? "Sending..." : "Close valve"}
+          </button>
+        </div>
+
+        <div className="zone-utility-bar">
+          <button
+            type="button"
+            className="ghost-link-button"
+            onClick={() => setShowValveDetails(true)}
+          >
+            <Eye size={14} />
+            <span>Valve details</span>
+          </button>
+
+          <button
+            type="button"
+            className="ghost-link-button"
+            onClick={() => void openCommandHistory()}
+          >
+            <History size={14} />
+            <span>Command history</span>
           </button>
         </div>
       </div>
 
+      {/* Compact Toast Feedback */}
       {feedback && (
         <div
           className={`command-toast ${feedbackType}`}
           role={feedbackType === "error" ? "alert" : "status"}
           aria-live="polite"
         >
-          <div>
-            <strong>
-              {feedbackType === "success"
-                ? "Command registered"
-                : "Command failed"}
-            </strong>
-            <p>{feedback}</p>
-          </div>
-
+          <span>{feedback}</span>
           <button
             type="button"
             className="toast-close"
@@ -309,113 +296,7 @@ export default function ZoneCard({
         </div>
       )}
 
-      <div className="command-history">
-        <div className="history-heading">
-          <span className="metric-label">Valve command history</span>
-
-          <button
-            type="button"
-            className="history-toggle"
-            onClick={() => void toggleCommandHistory()}
-            aria-expanded={historyOpen}
-          >
-            {historyOpen ? "Hide history" : "View history"}
-          </button>
-        </div>
-
-        {historyOpen && (
-          <div className="history-content">
-            <div className="history-toolbar">
-              <span>
-                Latest {commands.length} command
-                {commands.length === 1 ? "" : "s"}
-              </span>
-
-              <button
-                type="button"
-                className="refresh-button"
-                disabled={historyLoading}
-                onClick={() => void loadCommandHistory()}
-              >
-                {historyLoading ? "Refreshing..." : "Refresh"}
-              </button>
-            </div>
-
-            {historyLoading && commands.length === 0 && (
-              <p className="history-message">Loading command history...</p>
-            )}
-
-            {historyError && (
-              <p className="history-error">{historyError}</p>
-            )}
-
-            {!historyLoading &&
-              !historyError &&
-              commands.length === 0 && (
-                <p className="history-message">
-                  No valve commands have been registered for this zone.
-                </p>
-              )}
-
-            {sortedCommands.length > 0 && (
-              <ul className="command-list">
-                {sortedCommands.map((command) => (
-                  <li className="command-item" key={command.id}>
-                    <div className="command-item-header">
-                      <div className="command-target">
-                        <strong>{command.targetState} valve</strong>
-                        <span className="command-id">
-                          ID: {formatCommandId(command.id)}
-                        </span>
-                      </div>
-
-                      <span
-                        className={`command-status ${command.status.toLowerCase()}`}
-                      >
-                        {command.status}
-                      </span>
-                    </div>
-
-                    <div className="command-dates">
-                      <div>
-                        <span>Created</span>
-                        <time>{formatDate(command.createdAt)}</time>
-                      </div>
-
-                      <div>
-                        <span>Expires</span>
-                        <time>{formatDate(command.expiresAt)}</time>
-                      </div>
-
-                      {command.acknowledgedAt && (
-                        <div>
-                          <span>Acknowledged</span>
-                          <time>{formatDate(command.acknowledgedAt)}</time>
-                        </div>
-                      )}
-
-                      {command.executedAt && (
-                        <div>
-                          <span>Executed</span>
-                          <time>{formatDate(command.executedAt)}</time>
-                        </div>
-                      )}
-                    </div>
-
-                    {command.status === "Failed" &&
-                      command.failureReason && (
-                        <p className="command-failure">
-                          {command.failureReason}
-                        </p>
-                      )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
-
+      {/* Valve Details Modal */}
       {showValveDetails && (
         <div
           className="modal-overlay"
@@ -426,21 +307,22 @@ export default function ZoneCard({
             role="dialog"
             aria-modal="true"
             aria-labelledby="valve-details-title"
-            onClick={(event) => event.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
               <div>
                 <h2 id="valve-details-title">Valve details</h2>
-                <p>{zone.name}</p>
+                <p>
+                  {zone.name} ({zone.hardwareId})
+                </p>
               </div>
-
               <button
                 type="button"
                 className="modal-close-button"
                 onClick={() => setShowValveDetails(false)}
                 aria-label="Close details"
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
@@ -454,41 +336,113 @@ export default function ZoneCard({
                   <span>Valve ID</span>
                   <strong>{valveDetails.id}</strong>
                 </div>
-
                 <div className="modal-detail-item">
                   <span>Device</span>
                   <strong>{valveDetails.deviceHardwareId}</strong>
                 </div>
-
                 <div className="modal-detail-item">
                   <span>Zone</span>
                   <strong>{valveDetails.zoneHardwareId}</strong>
                 </div>
-
                 <div className="modal-detail-item">
                   <span>Reported state</span>
-                  <strong className={`valve-state ${valveDetails.reportedState.toLowerCase()}`}>
+                  <strong
+                    className={`valve-pill ${valveDetails.reportedState.toLowerCase()}`}
+                  >
                     {valveDetails.reportedState}
                   </strong>
                 </div>
-
                 <div className="modal-detail-item">
                   <span>Last reported</span>
                   <strong>{formatDate(valveDetails.lastReportedAt)}</strong>
                 </div>
-
                 <div className="modal-detail-item">
                   <span>Last state change</span>
                   <strong>{formatDate(valveDetails.lastStateChangedAt)}</strong>
                 </div>
-
-                <div className="modal-detail-item">
-                  <span>Created at</span>
-                  <strong>{formatDate(valveDetails.createdAt)}</strong>
-                </div>
               </div>
             ) : (
               <p className="details-message">No valve details available.</p>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* Command History Modal (keeps ZoneCard height clean & symmetric) */}
+      {historyOpen && (
+        <div className="modal-overlay" onClick={() => setHistoryOpen(false)}>
+          <section
+            className="valve-details-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="command-history-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <h2 id="command-history-title">Command history</h2>
+                <p>
+                  {zone.name} · Latest {commands.length} commands
+                </p>
+              </div>
+              <div className="modal-header-actions">
+                <button
+                  type="button"
+                  className="ghost-link-button"
+                  disabled={historyLoading}
+                  onClick={() => void loadCommandHistory()}
+                >
+                  <RefreshCw size={14} />
+                  <span>{historyLoading ? "Refreshing" : "Refresh"}</span>
+                </button>
+                <button
+                  type="button"
+                  className="modal-close-button"
+                  onClick={() => setHistoryOpen(false)}
+                  aria-label="Close history"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+
+            {historyLoading && commands.length === 0 ? (
+              <p className="details-message">Loading command history...</p>
+            ) : historyError ? (
+              <p className="details-message error">{historyError}</p>
+            ) : sortedCommands.length === 0 ? (
+              <p className="details-message">
+                No valve commands registered for this zone yet.
+              </p>
+            ) : (
+              <ul className="command-list">
+                {sortedCommands.map((command) => (
+                  <li className="command-item" key={command.id}>
+                    <div className="command-item-header">
+                      <div>
+                        <strong>{command.targetState} valve</strong>
+                        <span className="command-id">
+                          {formatCommandId(command.id)}
+                        </span>
+                      </div>
+                      <span
+                        className={`command-status ${command.status.toLowerCase()}`}
+                      >
+                        {command.status}
+                      </span>
+                    </div>
+                    <div className="command-dates">
+                      <span>Created: {formatDate(command.createdAt)}</span>
+                      {command.executedAt && (
+                        <span>Executed: {formatDate(command.executedAt)}</span>
+                      )}
+                    </div>
+                    {command.status === "Failed" && command.failureReason && (
+                      <p className="command-failure">{command.failureReason}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </div>

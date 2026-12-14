@@ -36,6 +36,7 @@ export interface DeviceZoneDto {
   isEnabled: boolean;
   valve: ValveReportedStateDto | null;
   latestMeasurement: TelemetryDto | null;
+  measurements : TelemetryDto[]
 }
 
 export interface DashboardDeviceDto {

@@ -1,4 +1,5 @@
 
+import { Cpu } from "lucide-react";
 import type { DashboardDeviceDto } from "../types/dashboard";
 import ZoneCard from "./ZoneCard";
 
@@ -25,13 +26,13 @@ export default function DeviceCard({ device }: Props) {
       <div className="device-header">
         <div className="device-information">
           <div className="device-title-row">
-            <h3>{device.name}</h3>
-
-            <span
-              className={`status-badge ${device.status.toLowerCase()}`}
-            >
-              {device.status}
-            </span>
+            <div className="device-icon" aria-hidden="true">
+              <Cpu size={18} strokeWidth={2} />
+            </div>
+            <div>
+              <h3>{device.name}</h3>
+              <span className="device-hardware-id">{device.hardwareId}</span>
+            </div>
           </div>
 
           <p className="device-hardware-id">{device.hardwareId}</p>

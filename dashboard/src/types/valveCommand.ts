@@ -16,7 +16,7 @@ export type RegisterValveCommandStatus =
 
 export interface RegisterValveCommandResult {
     status : RegisterValveCommandStatus,
-    commandId : string | null
+    commandId : string
 }
 
 
