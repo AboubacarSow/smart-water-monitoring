@@ -2,7 +2,7 @@
 
 #include "IValveControl.h"
 #include "ValvePinConfig.h"
-#include "IGpio.h"
+#include "../IGpio.h"
 
 class GpioValveControl final : public IValveControl {
 public:

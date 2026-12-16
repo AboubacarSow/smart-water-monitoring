@@ -1,7 +1,7 @@
 
 #pragma once
 
-#include "Actuators/IGpio.h"
+#include "IGpio.h"
 
 class ArduinoGpio final : public IGpio {
 public:
@@ -13,5 +13,9 @@ public:
     void digitalWrite(
         std::uint8_t pin,
         GpioLevel level
+    ) override;
+
+    GpioLevel digitalRead(
+        std::uint8_t pin
     ) override;
 };

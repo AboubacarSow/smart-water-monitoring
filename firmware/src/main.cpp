@@ -4,6 +4,7 @@
 #include "config/NetworkConfig.h"
 
 #include "Zone.h"
+#include "FlowMeasurement.h"
 #include "SafetyManager.h"
 #include "ZoneController.h"
 
@@ -17,8 +18,21 @@
 #include "Network/Mqtt/ValveCommandHandler.h"
 #include "Network/WiFi/ArduinoWiFiConnection.h"
 #include "Network/WiFiConnectionManager.h"
+#include "Sensors/Flow/FlowPulseCounter.h"
 
 ArduinoGpio gpio;
+
+FlowPulseCounter zone1FlowPulseCounter(gpio);
+FlowMeasurement zone1FlowMeasurement(
+    HardwareConfig::FlowSensorPulsesPerLiter
+);
+
+
+
+bool flowSensorInitialized = false;
+
+std::uint32_t lastFlowMeasurementMs = 0;
+std::uint32_t lastTelemetryPublishMs = 0;
 
 GpioValveControl zone1Valve(
     gpio,
@@ -106,7 +120,19 @@ void setup() {
     zone2Valve.begin();
 
     Serial.println("[GPIO] Valve outputs initialized.");
-    Serial.println("[WiFi] Initializing connection...");
+
+    flowSensorInitialized = zone1FlowPulseCounter.begin(
+        HardwareConfig::Zone1FlowSensorPin
+    );
+
+    if (!flowSensorInitialized) {
+        Serial.println("[Sensor] Failed to initialize flow pulse counter");
+    } else {
+        Serial.println("[Sensor] Flow pulse counter initialized.");
+    }
+
+    lastFlowMeasurementMs = millis();
+    lastTelemetryPublishMs = millis();
 
     wifiManager.start(
         NetworkConfig::WiFiSSID,
@@ -138,6 +164,54 @@ void loop() {
         mqttManager.getState() == MqttConnectionState::Connected;
 
     const std::uint32_t currentTimeMs = millis();
+
+    // Acquire flow measurements independently of MQTT connectivity.
+    if (
+        flowSensorInitialized &&
+        static_cast<std::uint32_t>(
+            currentTimeMs - lastFlowMeasurementMs
+        ) >= HardwareConfig::FlowMeasurementIntervalMs
+    ) {
+        const std::uint32_t elapsedTimeMs =
+            currentTimeMs - lastFlowMeasurementMs;
+
+        const std::uint32_t pulseCount =
+            zone1FlowPulseCounter.takePulseCount();
+
+        if (!zone1FlowMeasurement.update(
+            pulseCount,
+            elapsedTimeMs
+        )) {
+            Serial.println("[Sensor] Failed to update flow measurement.");
+        }
+
+        lastFlowMeasurementMs = currentTimeMs;
+    }
+
+    // Publish the latest measurements when MQTT is connected.
+    if (
+        mqttIsOnline &&
+        flowSensorInitialized &&
+        zone1FlowMeasurement.isValid() &&
+        static_cast<std::uint32_t>(
+            currentTimeMs - lastTelemetryPublishMs
+        ) >= HardwareConfig::TelemetryPublishIntervalMs
+    ) {
+        const bool published = mqttDeviceReporter.publishTelemetry(
+            HardwareConfig::Zone1HardwareId,
+            zone1FlowMeasurement.getFlowRateLitersPerMinute(),
+            zone1FlowMeasurement.getTotalVolumeLiters()
+        );
+
+        if (published) {
+            Serial.println("[MQTT] Flow telemetry queued.");
+        } else {
+            Serial.println("[MQTT] Failed to queue flow telemetry.");
+        }
+
+        lastTelemetryPublishMs = currentTimeMs;
+    }
+
     if (!mqttIsOnline) {
         availabilityReportedOnline = false;
         availabilityAttempted = false;

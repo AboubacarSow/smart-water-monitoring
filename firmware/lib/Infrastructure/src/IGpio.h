@@ -18,4 +18,5 @@ public:
 
     virtual void pinMode(std::uint8_t pin, GpioMode mode) = 0;
     virtual void digitalWrite(std::uint8_t pin, GpioLevel level) = 0;
+    virtual GpioLevel digitalRead(std::uint8_t pin) = 0;
 };

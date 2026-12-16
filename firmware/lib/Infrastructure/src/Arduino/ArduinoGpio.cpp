@@ -29,4 +29,12 @@ void ArduinoGpio::digitalWrite(
     ::digitalWrite(pin, arduinoLevel);
 }
 
+GpioLevel ArduinoGpio::digitalRead(
+    std::uint8_t pin
+){
+    return ::digitalRead(pin) == HIGH 
+    ? GpioLevel::High
+    : GpioLevel::Low;
+}
+
 #endif

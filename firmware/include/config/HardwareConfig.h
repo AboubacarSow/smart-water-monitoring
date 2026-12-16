@@ -12,4 +12,12 @@ constexpr char Zone2HardwareId[] = "zone-2";
 
 constexpr bool ValveActiveHigh = true;
 
+constexpr std::uint8_t Zone1FlowSensorPin = 27;
+
+
+constexpr double FlowSensorPulsesPerLiter = 450.0;
+constexpr std::uint32_t FlowMeasurementIntervalMs = 1000;
+constexpr std::uint32_t TelemetryPublishIntervalMs = 5000;
+
+
 }

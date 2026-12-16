@@ -103,8 +103,8 @@ void test_zone_leak_status_can_be_updated() {
     );
 }
 
-int main() {
-    UNITY_BEGIN();
+void run_zone_tests() {
+
 
     RUN_TEST(test_zone_initializes_with_correct_id);
     RUN_TEST(test_zone_initializes_in_normal_state);
@@ -118,5 +118,4 @@ int main() {
     RUN_TEST(test_zone_actuator_status_can_be_updated_to_fault);
     
 
-    return UNITY_END();
 }

@@ -1,12 +1,14 @@
 #include <unity.h>
 #include <vector>
+#include <unordered_map>
 #include <cstdint>
 
 #include "Actuators/GpioValveControl.h"
 
 enum class GpioOperationType {
     PinMode,
-    DigitalWrite
+    DigitalWrite,
+    DigitalRead
 };
 
 struct GpioOperation {
@@ -19,6 +21,11 @@ struct GpioOperation {
 class FakeGpio final : public IGpio {
 public:
     std::vector<GpioOperation> operations;
+    std::unordered_map<std::uint8_t, GpioLevel> pinStates;
+
+    void setPinState(std::uint8_t pin, GpioLevel level) {
+        pinStates[pin] = level;
+    }
 
     void pinMode(std::uint8_t pin, GpioMode mode) override {
         operations.push_back({
@@ -30,12 +37,27 @@ public:
     }
 
     void digitalWrite(std::uint8_t pin, GpioLevel level) override {
+        setPinState(pin,level);
         operations.push_back({
             GpioOperationType::DigitalWrite,
             pin,
             GpioMode::Input,
             level
         });
+    }
+
+    GpioLevel digitalRead(std::uint8_t pin) override{
+       auto it = pinStates.find(pin);
+        GpioLevel currentLevel = (it != pinStates.end()) ? it->second : GpioLevel::Low;
+
+        operations.push_back({
+            GpioOperationType::DigitalRead,
+            pin,
+            GpioMode::Input,
+            currentLevel
+        });
+
+        return currentLevel; 
     }
 };
 
