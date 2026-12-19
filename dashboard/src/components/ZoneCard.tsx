@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { DeviceZoneDto } from "../types/dashboard";
 import type { ValveCommandDto, ValveState } from "../types/valveCommand";
 import { valveCommandApi } from "../api/valveCommandApi";
@@ -71,13 +71,13 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
 
   const [showValveDetails, setShowValveDetails] = useState(false);
   const [valveDetails, setValveDetails] = useState<ValveDto | null>(null);
-  const [valveDetailsLoading, setValveDetailsLoading] = useState(true);
+  const [valveDetailsLoading, setValveDetailsLoading] = useState(false);
   const [valveDetailsError, setValveDetailsError] = useState<string | null>(
     null,
   );
 
   const valveState: ValveReportedState =
-    valveDetails?.reportedState ?? zone.valve?.reportedState ?? "Unknown";
+    zone.valve?.reportedState ?? valveDetails?.reportedState ?? "Unknown";
 
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -152,35 +152,58 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
       new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadValveDetails = useCallback(async () => {
+    setValveDetailsLoading(true);
+    setValveDetailsError(null);
 
-    async function loadValveDetails() {
-      setValveDetailsLoading(true);
-      setValveDetailsError(null);
-
-      try {
-        const result = await valveApi.getByDeviceZone(
-          deviceHardwareId,
-          zone.hardwareId,
-        );
-        if (!cancelled) setValveDetails(result);
-      } catch (error) {
-        console.error("Failed to load valve details:", error);
-        if (!cancelled) {
-          setValveDetails(null);
-          setValveDetailsError("Unable to load valve details.");
-        }
-      } finally {
-        if (!cancelled) setValveDetailsLoading(false);
-      }
+    try {
+      const result = await valveApi.getByDeviceZone(
+        deviceHardwareId,
+        zone.hardwareId,
+      );
+      setValveDetails(result);
+    } catch (error) {
+      console.error("Failed to load valve details:", error);
+      setValveDetails(null);
+      setValveDetailsError("Unable to load valve details.");
+    } finally {
+      setValveDetailsLoading(false);
     }
-
-    void loadValveDetails();
-    return () => {
-      cancelled = true;
-    };
   }, [deviceHardwareId, zone.hardwareId]);
+
+  async function openValveDetails() {
+    setShowValveDetails(true);
+    await loadValveDetails();
+  }
+
+  useEffect(() => {
+    if (!feedback) return;
+
+    const timerId = window.setTimeout(() => {
+      setFeedback(null);
+      setFeedbackType(null);
+    }, 4500);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [feedback]);
+
+  useEffect(() => {
+    if (!showValveDetails && !historyOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowValveDetails(false);
+        setHistoryOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showValveDetails, historyOpen]);
 
   return (
     <article className={`zone-card ${!zone.isEnabled ? "is-disabled" : ""}`}>
@@ -257,7 +280,7 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
           <button
             type="button"
             className="ghost-link-button"
-            onClick={() => setShowValveDetails(true)}
+            onClick={() => void openValveDetails()}
           >
             <Eye size={14} />
             <span>Valve details</span>

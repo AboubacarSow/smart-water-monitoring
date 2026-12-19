@@ -63,12 +63,18 @@ export default function DashboardHeader({
         </button>
 
         <button
-          className="refresh-button"
+          className="refresh-button header-icon-button"
           onClick={onRefresh}
           disabled={refreshing}
           type="button"
+          aria-label="Refresh dashboard"
+          title="Refresh dashboard"
         >
-          {refreshing ? "Refreshing..." : <RefreshCw size={20} strokeWidth={2} />}
+          <RefreshCw
+            size={18}
+            strokeWidth={2}
+            className={refreshing ? "icon-spin" : ""}
+          />
         </button>
       </div>
     </header>

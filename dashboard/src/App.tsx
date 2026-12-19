@@ -16,8 +16,9 @@ function App() {
     updateTelemetry,
   } = useDashboard();
 
-  const { connectionStatus } =
-    useDashboardConnection(updateTelemetry);
+  const { connectionStatus } = useDashboardConnection(updateTelemetry, () => {
+    void refresh();
+  });
 
   if (loading && !dashboard) {
     return (
@@ -74,7 +75,8 @@ function App() {
             </div>
 
             <span className="section-count">
-              {dashboard.devices.length} devices
+              {dashboard.devices.length}{" "}
+              {dashboard.devices.length === 1 ? "device" : "devices"}
             </span>
           </div>
 

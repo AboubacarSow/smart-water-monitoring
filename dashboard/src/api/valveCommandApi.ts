@@ -24,7 +24,7 @@ import type { ValveCommandRequest, RegisterValveCommandResult, ValveCommandDto }
     async registerValveCommand(deviceHardwareId: string, zoneHardwareId: string ,request : ValveCommandRequest) 
     : Promise<RegisterValveCommandResult>
     {
-        var response = await apiClient.post<RegisterValveCommandResult>
+        const response = await apiClient.post<RegisterValveCommandResult>
         (REGISTER_URL(deviceHardwareId,zoneHardwareId),
         request);
         return response.data;
@@ -34,7 +34,7 @@ import type { ValveCommandRequest, RegisterValveCommandResult, ValveCommandDto }
         zoneHardwaredId: string,
         limit : number)
     : Promise<ValveCommandDto[]>{
-        var response = await apiClient.get<ValveCommandDto[]>(
+        const response = await apiClient.get<ValveCommandDto[]>(
             GET_ALL_BY_DEVICE_ZONE(deviceHardwareId,zoneHardwaredId,limit)
         );
 
@@ -44,7 +44,7 @@ import type { ValveCommandRequest, RegisterValveCommandResult, ValveCommandDto }
     async getAllByDevice(deviceHardwareId: string , 
         limit : number)
     : Promise<ValveCommandDto[]>{
-        var response = await apiClient.get<ValveCommandDto[]>(
+        const response = await apiClient.get<ValveCommandDto[]>(
             GET_ALL_BY_DEVICE(deviceHardwareId,limit)
         );
 
