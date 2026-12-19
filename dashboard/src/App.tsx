@@ -1,9 +1,11 @@
 
-import { AlertTriangle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, Plus } from "lucide-react";
 import DashboardHeader from "./components/DashboardHeader";
 import DashboardStats from "./components/DashboardStats";
 import DeviceCard from "./components/DeviceCard";
 import LeakEventsPanel from "./components/LeakEventsPanel";
+import RegisterDeviceModal from "./components/RegisterDeviceModal";
 import { useDashboard } from "./hooks/useDashboard";
 import { useDashboardConnection } from "./hooks/useDashboardConnection";
 import "./App.css";
@@ -20,6 +22,23 @@ function App() {
   const { connectionStatus } = useDashboardConnection(updateTelemetry, () => {
     void refresh();
   });
+
+  const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const [registrationNotice, setRegistrationNotice] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!registrationNotice) return;
+
+    const timerId = window.setTimeout(() => {
+      setRegistrationNotice(null);
+    }, 4500);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [registrationNotice]);
 
   if (loading && !dashboard) {
     return (
@@ -110,16 +129,34 @@ function App() {
               <p>Registered monitoring devices and their zones</p>
             </div>
 
-            <span className="section-count">
-              {dashboard.devices.length}{" "}
-              {dashboard.devices.length === 1 ? "device" : "devices"}
-            </span>
+            <div className="devices-heading-actions">
+              <span className="section-count">
+                {dashboard.devices.length}{" "}
+                {dashboard.devices.length === 1 ? "device" : "devices"}
+              </span>
+              <button
+                type="button"
+                className="primary-action-button"
+                onClick={() => setRegisterModalOpen(true)}
+              >
+                <Plus size={15} strokeWidth={2.2} />
+                <span>Register device</span>
+              </button>
+            </div>
           </div>
 
           {dashboard.devices.length === 0 ? (
             <div className="empty-state">
               <h3>No devices registered</h3>
-              <p>Registered devices will appear here.</p>
+              <p>Register an ESP32 controller to start monitoring water flow.</p>
+              <button
+                type="button"
+                className="primary-action-button"
+                onClick={() => setRegisterModalOpen(true)}
+              >
+                <Plus size={15} strokeWidth={2.2} />
+                <span>Register your first device</span>
+              </button>
             </div>
           ) : (
             <div className="devices-list">
@@ -145,6 +182,33 @@ function App() {
       <footer className="dashboard-footer">
         Smart Water Monitoring System
       </footer>
+
+      {registerModalOpen && (
+        <RegisterDeviceModal
+          onClose={() => setRegisterModalOpen(false)}
+          onRegistered={(result) => {
+            setRegisterModalOpen(false);
+            setRegistrationNotice(
+              `Device ${result.name} (${result.hardwareId}) registered.`,
+            );
+            void refresh();
+          }}
+        />
+      )}
+
+      {registrationNotice && (
+        <div className="command-toast success" role="status" aria-live="polite">
+          <span>{registrationNotice}</span>
+          <button
+            type="button"
+            className="toast-close"
+            aria-label="Dismiss notification"
+            onClick={() => setRegistrationNotice(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }
