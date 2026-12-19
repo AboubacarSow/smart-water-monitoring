@@ -65,10 +65,14 @@ export function useDashboard(): UseDashboardResult {
 
               const currentMeasurement = zone.latestMeasurement;
 
+              const currentId =
+                currentMeasurement?.messageId ??
+                currentMeasurement?.measurementId;
+
               // Ignore an older or duplicate event.
               if (
                 currentMeasurement &&
-                (currentMeasurement.measurementId === event.measurementId ||
+                (currentId === event.measurementId ||
                   eventTime <=
                     new Date(currentMeasurement.measuredAt).getTime())
               ) {
@@ -76,6 +80,7 @@ export function useDashboard(): UseDashboardResult {
               }
 
               const nextMeasurement = {
+                messageId: event.measurementId,
                 measurementId: event.measurementId,
                 flowRateLitersPerMinute: event.flowRateLitersPerMinute,
                 totalVolumeLiters: event.totalVolumeLiters,
@@ -84,7 +89,9 @@ export function useDashboard(): UseDashboardResult {
 
               const existingMeasurements = zone.measurements ?? [];
               const deduplicated = existingMeasurements.filter(
-                (item) => item.measurementId !== event.measurementId,
+                (item) =>
+                  (item.messageId ?? item.measurementId) !==
+                  event.measurementId,
               );
               const nextMeasurements = [...deduplicated, nextMeasurement]
                 .sort(
