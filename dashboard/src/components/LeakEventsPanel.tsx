@@ -1,9 +1,31 @@
-
-import type { LeakEventDto } from "../types/dashboard";
+import { useEffect, useMemo, useState } from "react";
+import type {
+  LeakEventDto,
+  LeakEventStatus,
+  LeakSeverity,
+} from "../types/dashboard";
 
 interface Props {
   events: LeakEventDto[];
 }
+
+type StatusFilter = "All" | LeakEventStatus;
+type SeverityFilter = "All" | LeakSeverity;
+
+const STATUS_FILTERS: StatusFilter[] = [
+  "All",
+  "Active",
+  "Acknowledged",
+  "Resolved",
+];
+
+const SEVERITY_FILTERS: SeverityFilter[] = [
+  "All",
+  "Critical",
+  "High",
+  "Medium",
+  "Low",
+];
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -16,12 +38,75 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
+function formatRelativeTime(value: string, nowMs: number): string {
+  const timestamp = new Date(value).getTime();
+  if (Number.isNaN(timestamp)) return "";
+
+  const diffSeconds = Math.max(0, Math.floor((nowMs - timestamp) / 1000));
+  if (diffSeconds < 60) return "Just now";
+
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+
+  const diffDays = Math.floor(diffHours / 24);
+  return `${diffDays}d ago`;
+}
+
+function formatDetectionSource(source: string): string {
+  return source.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
 export default function LeakEventsPanel({ events }: Props) {
-  const sortedEvents = [...events].sort(
-    (a, b) =>
-      new Date(b.detectedAt).getTime() -
-      new Date(a.detectedAt).getTime(),
-  );
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
+  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("All");
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<StatusFilter, number> = {
+      All: events.length,
+      Active: 0,
+      Acknowledged: 0,
+      Resolved: 0,
+    };
+
+    for (const event of events) {
+      counts[event.status] += 1;
+    }
+
+    return counts;
+  }, [events]);
+
+  const filteredEvents = useMemo(() => {
+    return [...events]
+      .filter((event) => {
+        if (statusFilter !== "All" && event.status !== statusFilter) {
+          return false;
+        }
+        if (severityFilter !== "All" && event.severity !== severityFilter) {
+          return false;
+        }
+        return true;
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime(),
+      );
+  }, [events, statusFilter, severityFilter]);
+
+  const hasActiveFilter = statusFilter !== "All" || severityFilter !== "All";
 
   return (
     <section className="panel" id="leak-events-section">
@@ -31,47 +116,110 @@ export default function LeakEventsPanel({ events }: Props) {
           <p>Detection and resolution history</p>
         </div>
 
-        <span className="event-count">{events.length} events</span>
+        <span className="event-count">
+          {hasActiveFilter
+            ? `${filteredEvents.length} of ${events.length} events`
+            : `${events.length} ${events.length === 1 ? "event" : "events"}`}
+        </span>
       </div>
 
-      {sortedEvents.length === 0 ? (
+      {events.length > 0 && (
+        <div className="leak-filters-bar">
+          <div
+            className="segmented-control"
+            role="group"
+            aria-label="Filter leak events by status"
+          >
+            {STATUS_FILTERS.map((status) => (
+              <button
+                key={status}
+                type="button"
+                className={statusFilter === status ? "is-active" : ""}
+                onClick={() => setStatusFilter(status)}
+              >
+                {status} ({statusCounts[status]})
+              </button>
+            ))}
+          </div>
+
+          <label className="leak-severity-filter">
+            <span>Severity</span>
+            <select
+              className="leak-severity-select"
+              value={severityFilter}
+              onChange={(event) =>
+                setSeverityFilter(event.target.value as SeverityFilter)
+              }
+            >
+              {SEVERITY_FILTERS.map((severity) => (
+                <option key={severity} value={severity}>
+                  {severity === "All" ? "All severities" : severity}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+
+      {events.length === 0 ? (
         <div className="empty-state">
           <h3>No leak events</h3>
           <p>No leak events have been reported.</p>
         </div>
+      ) : filteredEvents.length === 0 ? (
+        <div className="empty-state">
+          <h3>No matching leak events</h3>
+          <p>No leak events match the selected status and severity filters.</p>
+          <button
+            type="button"
+            className="refresh-button"
+            onClick={() => {
+              setStatusFilter("All");
+              setSeverityFilter("All");
+            }}
+          >
+            Reset filters
+          </button>
+        </div>
       ) : (
         <div className="leak-list">
-          {sortedEvents.map((event) => (
-            <article className="leak-item" key={event.id}>
-              <div className="leak-main">
-                <div className="leak-title">
-                  <strong>
-                    {event.deviceHardwareId} / {event.zoneHardwareId}
-                  </strong>
+          {filteredEvents.map((event) => {
+            const relativeTime = formatRelativeTime(event.detectedAt, nowMs);
+            const absoluteTime = formatDate(event.detectedAt);
 
-                  <span
-                    className={`severity-badge ${event.severity.toLowerCase()}`}
-                  >
-                    {event.severity}
+            return (
+              <article className="leak-item" key={event.id}>
+                <div className="leak-main">
+                  <div className="leak-title">
+                    <strong>
+                      {event.deviceHardwareId} / {event.zoneHardwareId}
+                    </strong>
+
+                    <span
+                      className={`severity-badge ${event.severity.toLowerCase()}`}
+                    >
+                      {event.severity}
+                    </span>
+
+                    <span className="leak-source-tag">
+                      {formatDetectionSource(event.detectionSource)}
+                    </span>
+                  </div>
+
+                  <span className="leak-date" title={absoluteTime}>
+                    Detected {relativeTime ? `${relativeTime} · ` : ""}
+                    {absoluteTime}
                   </span>
                 </div>
 
-                <p>
-                  {event.detectionSource.replace(/([a-z])([A-Z])/g, "$1 $2")}
-                </p>
-
-                <span className="leak-date">
-                  Detected: {formatDate(event.detectedAt)}
+                <span
+                  className={`status-badge ${event.status.toLowerCase()}`}
+                >
+                  {event.status}
                 </span>
-              </div>
-
-              <span
-                className={`status-badge ${event.status.toLowerCase()}`}
-              >
-                {event.status}
-              </span>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </section>
