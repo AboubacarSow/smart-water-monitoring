@@ -2,11 +2,13 @@
 
 
 void run_gpio_valve_control_tests();
+void run_gpio_rain_sensor_tests();
 
 int main(){
 
     UNITY_BEGIN();
     run_gpio_valve_control_tests();
+    run_gpio_rain_sensor_tests();
 
     return UNITY_END();
 }
