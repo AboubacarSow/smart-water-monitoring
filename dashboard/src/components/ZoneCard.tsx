@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import type { DeviceZoneDto } from "../types/dashboard";
 import type { ValveCommandDto, ValveState } from "../types/valveCommand";
 import { valveCommandApi } from "../api/valveCommandApi";
@@ -27,21 +27,31 @@ function formatCommandId(value: string): string {
 }
 
 function FlowSparkline({ points }: { points: number[] }) {
+  const gradientId = useId();
   if (points.length < 2) return null;
 
   const max = Math.max(...points, 1);
   const min = Math.min(...points, 0);
   const range = max - min || 1;
-  const width = 96;
-  const height = 26;
+  const width = 124;
+  const height = 32;
 
-  const coords = points
-    .map((val, idx) => {
-      const x = (idx / (points.length - 1)) * width;
-      const y = height - ((val - min) / range) * (height - 6) - 3;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
+  const coords = points.map((val, idx) => {
+    const x = (idx / (points.length - 1)) * (width - 6) + 3;
+    const y = height - ((val - min) / range) * (height - 8) - 4;
+    return { x, y };
+  });
+
+  const polylinePoints = coords
+    .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
     .join(" ");
+
+  const areaPath =
+    `M ${coords[0].x.toFixed(1)} ${height} ` +
+    coords.map((c) => `L ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(" ") +
+    ` L ${coords[coords.length - 1].x.toFixed(1)} ${height} Z`;
+
+  const last = coords[coords.length - 1];
 
   return (
     <svg
@@ -50,14 +60,22 @@ function FlowSparkline({ points }: { points: number[] }) {
       className="flow-sparkline"
       aria-hidden="true"
     >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill={`url(#${gradientId})`} />
       <polyline
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        points={coords}
+        points={polylinePoints}
       />
+      <circle cx={last.x} cy={last.y} r="2.75" fill="currentColor" />
     </svg>
   );
 }

@@ -501,9 +501,10 @@
 }
 
 .flow-sparkline {
-  margin-top: 4px;
+  display: block;
+  margin-top: 6px;
   color: var(--accent);
-  opacity: 0.85;
+  opacity: 0.92;
 }
 
 /* Valve Controls & Utility Bar */
