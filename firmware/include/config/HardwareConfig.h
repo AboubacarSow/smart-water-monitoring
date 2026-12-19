@@ -4,8 +4,8 @@
 
 namespace HardwareConfig {
 
-constexpr std::uint8_t Zone1ValvePin = 18;
-constexpr std::uint8_t Zone2ValvePin = 19;
+constexpr std::uint8_t Zone1ValvePin = 25;
+constexpr std::uint8_t Zone2ValvePin = 32;
 
 constexpr char Zone1HardwareId[] = "zone-1";
 constexpr char Zone2HardwareId[] = "zone-2";
@@ -13,6 +13,9 @@ constexpr char Zone2HardwareId[] = "zone-2";
 constexpr bool ValveActiveHigh = true;
 
 constexpr std::uint8_t Zone1FlowSensorPin = 27;
+
+constexpr std::uint8_t Zone1LeakSensorPin = 34;
+constexpr bool LeakSensorActiveLow = true;
 
 
 constexpr double FlowSensorPulsesPerLiter = 450.0;
