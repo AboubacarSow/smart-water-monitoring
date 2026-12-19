@@ -500,9 +500,25 @@
   font-size: 11px;
 }
 
+.sparkline-button {
+  margin-top: 4px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sparkline-button:hover {
+  background: var(--surface-hover);
+  border-color: var(--border);
+}
+
 .flow-sparkline {
   display: block;
-  margin-top: 6px;
   color: var(--accent);
   opacity: 0.92;
 }
@@ -557,8 +573,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
   padding-top: 2px;
+}
+
+.zone-utility-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .ghost-link-button {
