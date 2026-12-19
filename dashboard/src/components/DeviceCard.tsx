@@ -5,6 +5,7 @@ import ZoneCard from "./ZoneCard";
 
 interface Props {
   device: DashboardDeviceDto;
+  onValveStateChanged?: () => void;
 }
 
 function formatDate(value: string | null): string {
@@ -20,7 +21,7 @@ function formatDate(value: string | null): string {
   }).format(date);
 }
 
-export default function DeviceCard({ device }: Props) {
+export default function DeviceCard({ device, onValveStateChanged }: Props) {
   return (
     <article className="device-card">
       <div className="device-header">
@@ -69,6 +70,7 @@ export default function DeviceCard({ device }: Props) {
                 key={zone.hardwareId}
                 deviceHardwareId={device.hardwareId}
                 zone={zone}
+                onValveStateChanged={onValveStateChanged}
               />
             ))}
           </div>

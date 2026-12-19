@@ -91,6 +91,7 @@ function App() {
                 <DeviceCard
                   key={device.hardwareId}
                   device={device}
+                  onValveStateChanged={() => void refresh()}
                 />
               ))}
             </div>

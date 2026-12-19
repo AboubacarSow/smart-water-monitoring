@@ -523,6 +523,23 @@
   opacity: 0.92;
 }
 
+.command-progress-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.command-progress-banner .command-status {
+  margin-left: auto;
+}
+
 /* Valve Controls & Utility Bar */
 .valve-controls {
   display: flex;
