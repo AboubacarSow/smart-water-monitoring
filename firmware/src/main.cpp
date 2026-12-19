@@ -5,6 +5,8 @@
 
 #include "Zone.h"
 #include "FlowMeasurement.h"
+#include "LeakDebounceFilter.h"
+#include "LeakMonitor.h"
 #include "SafetyManager.h"
 #include "ZoneController.h"
 
@@ -19,6 +21,7 @@
 #include "Network/WiFi/ArduinoWiFiConnection.h"
 #include "Network/WiFiConnectionManager.h"
 #include "Sensors/Flow/FlowPulseCounter.h"
+#include "Sensors/Leak/GpioLeakSensor.h"
 
 ArduinoGpio gpio;
 
@@ -27,12 +30,30 @@ FlowMeasurement zone1FlowMeasurement(
     HardwareConfig::FlowSensorPulsesPerLiter
 );
 
-
+GpioLeakSensor zone1LeakSensor(
+    gpio,
+    {
+        HardwareConfig::Zone1LeakSensorPin,
+        HardwareConfig::LeakSensorActiveLow
+    }
+);
+LeakDebounceFilter zone1LeakDebounceFilter(
+    HardwareConfig::LeakSensorDebounceSamples
+);
 
 bool flowSensorInitialized = false;
 
 std::uint32_t lastFlowMeasurementMs = 0;
 std::uint32_t lastTelemetryPublishMs = 0;
+std::uint32_t lastLeakSensorSampleMs = 0;
+
+bool pendingZone1LeakReport = false;
+bool zone1LeakReportAttempted = false;
+std::uint32_t lastZone1LeakReportAttemptMs = 0;
+
+bool pendingZone1ValveStateReport = false;
+bool zone1ValveStateReportAttempted = false;
+std::uint32_t lastZone1ValveStateReportAttemptMs = 0;
 
 GpioValveControl zone1Valve(
     gpio,
@@ -64,6 +85,12 @@ ZoneController zone2Controller(
     zone2,
     safetyManager,
     zone2Valve
+);
+
+LeakMonitor zone1LeakMonitor(
+    zone1LeakSensor,
+    zone1LeakDebounceFilter,
+    zone1Controller
 );
 
 ValveCommandHandler valveCommandHandler(
@@ -109,6 +136,20 @@ bool availabilityReportedOnline = false;
 bool availabilityAttempted = false;
 std::uint32_t lastAvailabilityAttemptMs = 0;
 
+const char* leakStatusToString(LeakStatus status) {
+    switch (status) {
+        case LeakStatus::Dry:
+            return "Dry";
+        case LeakStatus::Wet:
+            return "Wet";
+        case LeakStatus::Fault:
+            return "Fault";
+        case LeakStatus::Unknown:
+        default:
+            return "Unknown";
+    }
+}
+
 void setup() {
     Serial.begin(115200);
 
@@ -119,7 +160,14 @@ void setup() {
     zone1Valve.begin();
     zone2Valve.begin();
 
+
     Serial.println("[GPIO] Valve outputs initialized.");
+
+    zone1LeakSensor.begin();
+    Serial.printf(
+        "[Sensor] Leak sensor (D0) initialized on GPIO %u.\n",
+        static_cast<unsigned>(HardwareConfig::Zone1LeakSensorPin)
+    );
 
     flowSensorInitialized = zone1FlowPulseCounter.begin(
         HardwareConfig::Zone1FlowSensorPin
@@ -133,6 +181,7 @@ void setup() {
 
     lastFlowMeasurementMs = millis();
     lastTelemetryPublishMs = millis();
+    lastLeakSensorSampleMs = millis();
 
     wifiManager.start(
         NetworkConfig::WiFiSSID,
@@ -164,6 +213,43 @@ void loop() {
         mqttManager.getState() == MqttConnectionState::Connected;
 
     const std::uint32_t currentTimeMs = millis();
+
+    // Monitor the Zone 1 Leak/leak sensor independently of MQTT connectivity.
+    if (
+        static_cast<std::uint32_t>(
+            currentTimeMs - lastLeakSensorSampleMs
+        ) >= HardwareConfig::LeakSensorSampleIntervalMs
+    ) {
+        const LeakMonitorUpdate leakUpdate = zone1LeakMonitor.poll();
+
+        if (leakUpdate.statusChanged) {
+            Serial.printf(
+                "[Sensor] Zone 1 leak status changed to %s.\n",
+                leakStatusToString(leakUpdate.status)
+            );
+
+            if (leakUpdate.leakDetected) {
+                Serial.println(
+                    leakUpdate.handlingResult == LeakHandlingResult::ClosureApplied
+                        ? "[Safety] Leak detected on Zone 1. Valve closed and locked out."
+                        : "[Safety] Leak detected on Zone 1. Valve closure failed!"
+                );
+
+                pendingZone1LeakReport = true;
+                zone1LeakReportAttempted = false;
+            }
+
+            if (
+                leakUpdate.valveStateChanged ||
+                leakUpdate.handlingResult == LeakHandlingResult::ClosureApplied
+            ) {
+                pendingZone1ValveStateReport = true;
+                zone1ValveStateReportAttempted = false;
+            }
+        }
+
+        lastLeakSensorSampleMs = currentTimeMs;
+    }
 
     // Acquire flow measurements independently of MQTT connectivity.
     if (
@@ -215,6 +301,8 @@ void loop() {
     if (!mqttIsOnline) {
         availabilityReportedOnline = false;
         availabilityAttempted = false;
+        zone1LeakReportAttempted = false;
+        zone1ValveStateReportAttempted = false;
     } else if (
         !availabilityReportedOnline &&
         (!availabilityAttempted ||
@@ -225,10 +313,13 @@ void loop() {
         availabilityReportedOnline =
             mqttDeviceReporter.publishAvailability(true);
         if (availabilityReportedOnline) {
-            mqttDeviceReporter.publishValveState(
+            if (mqttDeviceReporter.publishValveState(
                 HardwareConfig::Zone1HardwareId,
                 zone1.getValveState()
-            );
+            )) {
+                pendingZone1ValveStateReport = false;
+                zone1ValveStateReportAttempted = false;
+            }
             mqttDeviceReporter.publishValveState(
                 HardwareConfig::Zone2HardwareId,
                 zone2.getValveState()
@@ -236,6 +327,55 @@ void loop() {
         }
         availabilityAttempted = true;
         lastAvailabilityAttemptMs = currentTimeMs;
+    }
+
+    if (
+        mqttIsOnline &&
+        pendingZone1LeakReport &&
+        (!zone1LeakReportAttempted ||
+         static_cast<std::uint32_t>(
+             currentTimeMs - lastZone1LeakReportAttemptMs
+         ) >= HardwareConfig::LeakReportRetryIntervalMs)
+    ) {
+        const bool published = mqttDeviceReporter.publishLeakDetected(
+            HardwareConfig::Zone1HardwareId,
+            "PhysicalSensor",
+            "High"
+        );
+
+        if (published) {
+            Serial.println("[MQTT] Zone 1 leak event queued.");
+            pendingZone1LeakReport = false;
+            zone1LeakReportAttempted = false;
+        } else {
+            Serial.println("[MQTT] Failed to queue Zone 1 leak event.");
+            zone1LeakReportAttempted = true;
+            lastZone1LeakReportAttemptMs = currentTimeMs;
+        }
+    }
+
+    if (
+        mqttIsOnline &&
+        pendingZone1ValveStateReport &&
+        (!zone1ValveStateReportAttempted ||
+         static_cast<std::uint32_t>(
+             currentTimeMs - lastZone1ValveStateReportAttemptMs
+         ) >= HardwareConfig::LeakReportRetryIntervalMs)
+    ) {
+        const bool published = mqttDeviceReporter.publishValveState(
+            HardwareConfig::Zone1HardwareId,
+            zone1.getValveState()
+        );
+
+        if (published) {
+            Serial.println("[MQTT] Zone 1 valve state queued.");
+            pendingZone1ValveStateReport = false;
+            zone1ValveStateReportAttempted = false;
+        } else {
+            Serial.println("[MQTT] Failed to queue Zone 1 valve state.");
+            zone1ValveStateReportAttempted = true;
+            lastZone1ValveStateReportAttemptMs = currentTimeMs;
+        }
     }
 
     connectionStateLogger.update(

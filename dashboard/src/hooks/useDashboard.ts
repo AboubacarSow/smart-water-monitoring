@@ -12,6 +12,8 @@ interface UseDashboardResult {
   updateTelemetry: (event: TelemetryRecordedEvent) => void;
 }
 
+const MAX_LIVE_MEASUREMENTS = 30;
+
 export function useDashboard(): UseDashboardResult {
   const [dashboard, setDashboard] = useState<DashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,59 +33,106 @@ export function useDashboard(): UseDashboardResult {
     }
   }, []);
 
-   const updateTelemetry = useCallback(
-    (event: TelemetryRecordedEvent) => {
-      console.log("[Dashboard] Telemetry event received:", event);
-      setDashboard((current) => {
-        if (!current) return current;
+  const updateTelemetry = useCallback((event: TelemetryRecordedEvent) => {
+    setDashboard((current) => {
+      if (!current) return current;
 
-        return {
-          ...current,
-          devices: current.devices.map((device) => {
-            if (device.hardwareId !== event.deviceHardwareId) {
-              return device;
-            }
+      const eventTime = new Date(event.measuredAt).getTime();
 
-            return {
-              ...device,
-              zones: device.zones.map((zone) => {
-                if (zone.hardwareId !== event.zoneHardwareId) {
-                  return zone;
-                }
+      return {
+        ...current,
+        devices: current.devices.map((device) => {
+          if (device.hardwareId !== event.deviceHardwareId) {
+            return device;
+          }
 
-                const currentMeasurement = zone.latestMeasurement;
+          const currentLastSeen = device.lastSeenAt
+            ? new Date(device.lastSeenAt).getTime()
+            : 0;
+          const nextLastSeenAt =
+            !Number.isNaN(eventTime) && eventTime >= currentLastSeen
+              ? event.measuredAt
+              : device.lastSeenAt;
 
-                // Ignore an older or duplicate event.
-                if (
-                  currentMeasurement &&
-                  new Date(event.measuredAt).getTime() <=
-                    new Date(currentMeasurement.measuredAt).getTime()
-                ) {
-                  return zone;
-                }
+          return {
+            ...device,
+            status: "Online",
+            lastSeenAt: nextLastSeenAt,
+            zones: device.zones.map((zone) => {
+              if (zone.hardwareId !== event.zoneHardwareId) {
+                return zone;
+              }
 
-                return {
-                  ...zone,
-                  latestMeasurement: {
-                    measurementId: event.measurementId,
-                    flowRateLitersPerMinute:
-                      event.flowRateLitersPerMinute,
-                    totalVolumeLiters: event.totalVolumeLiters,
-                    measuredAt: event.measuredAt,
-                  },
-                };
-              }),
-            };
-          }),
-        };
-      });
-    },
-    [],
-  );
+              const currentMeasurement = zone.latestMeasurement;
+
+              // Ignore an older or duplicate event.
+              if (
+                currentMeasurement &&
+                (currentMeasurement.measurementId === event.measurementId ||
+                  eventTime <=
+                    new Date(currentMeasurement.measuredAt).getTime())
+              ) {
+                return zone;
+              }
+
+              const nextMeasurement = {
+                measurementId: event.measurementId,
+                flowRateLitersPerMinute: event.flowRateLitersPerMinute,
+                totalVolumeLiters: event.totalVolumeLiters,
+                measuredAt: event.measuredAt,
+              };
+
+              const existingMeasurements = zone.measurements ?? [];
+              const deduplicated = existingMeasurements.filter(
+                (item) => item.measurementId !== event.measurementId,
+              );
+              const nextMeasurements = [...deduplicated, nextMeasurement]
+                .sort(
+                  (a, b) =>
+                    new Date(a.measuredAt).getTime() -
+                    new Date(b.measuredAt).getTime(),
+                )
+                .slice(-MAX_LIVE_MEASUREMENTS);
+
+              return {
+                ...zone,
+                latestMeasurement: nextMeasurement,
+                measurements: nextMeasurements,
+              };
+            }),
+          };
+        }),
+      };
+    });
+  }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let cancelled = false;
+
+    const loadInitial = async () => {
+      try {
+        const data = await dashboardApi.getDashboard();
+        if (!cancelled) {
+          setDashboard(data);
+          setError(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setError("Unable to load dashboard data.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadInitial();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return {
     dashboard,

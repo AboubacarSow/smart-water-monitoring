@@ -30,12 +30,17 @@ export default function DeviceCard({ device }: Props) {
               <Cpu size={18} strokeWidth={2} />
             </div>
             <div>
-              <h3>{device.name}</h3>
+              <div className="device-name-status">
+                <h3>{device.name}</h3>
+                <span
+                  className={`status-badge ${device.status.toLowerCase()}`}
+                >
+                  {device.status}
+                </span>
+              </div>
               <span className="device-hardware-id">{device.hardwareId}</span>
             </div>
           </div>
-
-          <p className="device-hardware-id">{device.hardwareId}</p>
         </div>
 
         <div className="device-metadata">
@@ -48,18 +53,22 @@ export default function DeviceCard({ device }: Props) {
       <div className="zones-section">
         <div className="section-heading">
           <h4>Zones</h4>
-          <span>{device.zones.length} zones</span>
+          <span>
+            {device.zones.length} {device.zones.length === 1 ? "zone" : "zones"}
+          </span>
         </div>
 
         {device.zones.length === 0 ? (
           <p className="empty-message">No zones registered.</p>
         ) : (
-          <div className="zones-grid">
+          <div
+            className={`zones-grid ${device.zones.length === 1 ? "single-zone" : ""}`}
+          >
             {device.zones.map((zone) => (
-              <ZoneCard 
-                key={zone.hardwareId} 
-                deviceHardwareId={device.hardwareId} 
-                zone={zone} 
+              <ZoneCard
+                key={zone.hardwareId}
+                deviceHardwareId={device.hardwareId}
+                zone={zone}
               />
             ))}
           </div>

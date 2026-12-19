@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   HubConnection,
   HubConnectionBuilder,
@@ -13,12 +13,16 @@ interface UseDashboardConnectionResult {
 }
 
 export function useDashboardConnection(
-    onTelemetryRecorded: (event: TelemetryRecordedEvent) => void
+  onTelemetryRecorded: (event: TelemetryRecordedEvent) => void,
+  onReconnected?: () => void,
 ): UseDashboardConnectionResult {
   const [connectionStatus, setConnectionStatus] =
     useState<ConnectionStatus>("Connecting");
+  const onReconnectedRef = useRef(onReconnected);
 
-
+  useEffect(() => {
+    onReconnectedRef.current = onReconnected;
+  }, [onReconnected]);
 
   useEffect(() => {
     const baseUrl = import.meta.env.VITE_API_BASE_URL;
@@ -28,9 +32,7 @@ export function useDashboardConnection(
       .configureLogging(LogLevel.Information)
       .build();
 
-    
     connection.on("TelemetryRecorded", onTelemetryRecorded);
-
 
     connection.onreconnecting(() => {
       setConnectionStatus("Reconnecting");
@@ -38,22 +40,25 @@ export function useDashboardConnection(
 
     connection.onreconnected(() => {
       setConnectionStatus("Connected");
+      onReconnectedRef.current?.();
     });
 
     connection.onclose(() => {
       setConnectionStatus("Disconnected");
     });
+
     let isMounted = true;
     const startConnection = async () => {
       try {
-        await connection.start().then(() => {
-          if (isMounted) {
-            setConnectionStatus("Connected");
-          }
-        });
+        await connection.start();
+        if (isMounted) {
+          setConnectionStatus("Connected");
+        }
       } catch (error) {
         console.error("SignalR connection failed:", error);
-        setConnectionStatus("Disconnected");
+        if (isMounted) {
+          setConnectionStatus("Disconnected");
+        }
       }
     };
 

@@ -22,5 +22,9 @@ constexpr double FlowSensorPulsesPerLiter = 450.0;
 constexpr std::uint32_t FlowMeasurementIntervalMs = 1000;
 constexpr std::uint32_t TelemetryPublishIntervalMs = 5000;
 
+constexpr std::uint32_t LeakSensorSampleIntervalMs = 100;
+constexpr std::uint8_t LeakSensorDebounceSamples = 3;
+constexpr std::uint32_t LeakReportRetryIntervalMs = 5000;
+
 
 }
