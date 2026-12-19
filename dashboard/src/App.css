@@ -399,6 +399,23 @@
   opacity: 0.72;
 }
 
+.zone-card.has-active-leak {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 25%, transparent);
+}
+
+.zone-leak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .zone-header {
   display: flex;
   align-items: flex-start;
@@ -1144,6 +1161,64 @@
   background: var(--danger-soft);
   color: var(--danger);
   font-size: 13px;
+}
+
+.leak-alert-banner {
+  margin-bottom: 24px;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--danger) 50%, var(--border));
+  border-left: 4px solid var(--danger);
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.leak-alert-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.leak-alert-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.leak-alert-content strong {
+  display: block;
+  font-size: 14px;
+}
+
+.leak-alert-content p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.leak-alert-action {
+  padding: 8px 13px;
+  border-radius: 8px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.leak-alert-action:hover {
+  opacity: 0.9;
 }
 
 .page-state {

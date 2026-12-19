@@ -24,7 +24,7 @@ export default function LeakEventsPanel({ events }: Props) {
   );
 
   return (
-    <section className="panel">
+    <section className="panel" id="leak-events-section">
       <div className="panel-heading">
         <div>
           <h2>Leak events</h2>

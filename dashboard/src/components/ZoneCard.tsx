@@ -8,12 +8,21 @@ import type {
 import { valveCommandApi } from "../api/valveCommandApi";
 import type { ValveDto, ValveReportedState } from "../types/valve";
 import { valveApi } from "../api/valveApi";
-import { Activity, Eye, History, Loader2, RefreshCw, X } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Eye,
+  History,
+  Loader2,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import ZoneTelemetryModal from "./ZoneTelemetryModal";
 
 interface Props {
   deviceHardwareId: string;
   zone: DeviceZoneDto;
+  hasActiveLeak?: boolean;
   onValveStateChanged?: () => void;
 }
 
@@ -112,6 +121,7 @@ function FlowSparkline({
 export default function ZoneCard({
   deviceHardwareId,
   zone,
+  hasActiveLeak = false,
   onValveStateChanged,
 }: Props) {
   const measurement = zone.latestMeasurement;
@@ -383,13 +393,21 @@ export default function ZoneCard({
   const commandBusy = loading || activeCommand !== null;
 
   return (
-    <article className={`zone-card ${!zone.isEnabled ? "is-disabled" : ""}`}>
+    <article
+      className={`zone-card ${!zone.isEnabled ? "is-disabled" : ""} ${hasActiveLeak ? "has-active-leak" : ""}`}
+    >
       {/* 1. Clean Header: Identity + Single Authoritative Valve Status */}
       <div className="zone-header">
         <div>
           <div className="zone-title-group">
             <h4>{zone.name}</h4>
             <span className="zone-hardware-id">{zone.hardwareId}</span>
+            {hasActiveLeak && (
+              <span className="zone-leak-badge">
+                <AlertTriangle size={12} strokeWidth={2.2} />
+                <span>Leak active</span>
+              </span>
+            )}
           </div>
           <span className="zone-substatus">
             {zone.isEnabled ? "Monitoring active" : "Zone disabled"} · Updated{" "}

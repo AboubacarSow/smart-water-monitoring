@@ -1,4 +1,5 @@
 
+import { AlertTriangle } from "lucide-react";
 import DashboardHeader from "./components/DashboardHeader";
 import DashboardStats from "./components/DashboardStats";
 import DeviceCard from "./components/DeviceCard";
@@ -43,6 +44,18 @@ function App() {
 
   if (!dashboard) return null;
 
+  const activeLeaks = dashboard.leakEvents.filter(
+    (event) => event.status === "Active",
+  );
+
+  const affectedZonesSummary = Array.from(
+    new Set(
+      activeLeaks.map(
+        (event) => `${event.deviceHardwareId} / ${event.zoneHardwareId}`,
+      ),
+    ),
+  ).join(", ");
+
   return (
     <div className="app-container">
       <DashboardHeader
@@ -55,6 +68,29 @@ function App() {
         {error && (
           <div className="error-banner">
             {error} Showing the last successfully loaded data.
+          </div>
+        )}
+
+        {activeLeaks.length > 0 && (
+          <div className="leak-alert-banner" role="alert">
+            <div className="leak-alert-content">
+              <div className="leak-alert-icon" aria-hidden="true">
+                <AlertTriangle size={20} strokeWidth={2.2} />
+              </div>
+              <div>
+                <strong>
+                  {activeLeaks.length}{" "}
+                  {activeLeaks.length === 1
+                    ? "active leak detected"
+                    : "active leaks detected"}
+                </strong>
+                <p>Affected zones: {affectedZonesSummary}</p>
+              </div>
+            </div>
+
+            <a className="leak-alert-action" href="#leak-events-section">
+              View leak events
+            </a>
           </div>
         )}
 
@@ -91,6 +127,11 @@ function App() {
                 <DeviceCard
                   key={device.hardwareId}
                   device={device}
+                  activeLeakZoneIds={activeLeaks
+                    .filter(
+                      (event) => event.deviceHardwareId === device.hardwareId,
+                    )
+                    .map((event) => event.zoneHardwareId)}
                   onValveStateChanged={() => void refresh()}
                 />
               ))}
