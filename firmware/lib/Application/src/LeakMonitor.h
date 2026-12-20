@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "ILeakSensor.h"
 #include "LeakDebounceFilter.h"
 #include "LeakHandlingResult.h"
@@ -22,7 +24,7 @@ public:
         ZoneController& zoneController
     );
 
-    LeakMonitorUpdate poll();
+    LeakMonitorUpdate poll(std::uint32_t currentTimeMs = 0);
 
     LeakStatus getConfirmedStatus() const;
 

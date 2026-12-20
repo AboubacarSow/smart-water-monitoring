@@ -5,21 +5,18 @@
 ValveCommandHandler::ValveCommandHandler(
     const char* deviceId,
     const char* zone1HardwareId,
-    ZoneController& zone1Controller,
-    const char* zone2HardwareId,
-    ZoneController& zone2Controller
+    ZoneController& zone1Controller
 )
     : deviceId(deviceId),
       zone1HardwareId(zone1HardwareId),
-      zone1Controller(zone1Controller),
-      zone2HardwareId(zone2HardwareId),
-      zone2Controller(zone2Controller) {
+      zone1Controller(zone1Controller) {
 }
 
 ValveCommandResult ValveCommandHandler::handle(
     const char* requestedDeviceId,
     const char* zoneHardwareId,
-    const char* targetState
+    const char* targetState,
+    std::uint32_t currentTimeMs
 ) {
     if (requestedDeviceId == nullptr ||
         std::strcmp(requestedDeviceId, deviceId) != 0) {
@@ -40,18 +37,14 @@ ValveCommandResult ValveCommandHandler::handle(
         };
     }
 
-    ZoneController* controller = nullptr;
-
-    if (std::strcmp(zoneHardwareId, zone1HardwareId) == 0) {
-        controller = &zone1Controller;
-    } else if (std::strcmp(zoneHardwareId, zone2HardwareId) == 0) {
-        controller = &zone2Controller;
-    } else {
+    if (std::strcmp(zoneHardwareId, zone1HardwareId) != 0) {
         return {false, "Unknown zone", ValveState::Closed, false};
     }
+    ZoneController* controller = &zone1Controller;
 
     if (std::strcmp(targetState, "Open") == 0) {
-        const OpenRequestResult result = controller->requestOpen();
+        const OpenRequestResult result =
+            controller->requestOpen(currentTimeMs);
         return {
             result == OpenRequestResult::Opened,
             result == OpenRequestResult::Opened
@@ -63,7 +56,8 @@ ValveCommandResult ValveCommandHandler::handle(
     }
 
     if (std::strcmp(targetState, "Closed") == 0) {
-        const CloseRequestResult result = controller->requestClose();
+        const CloseRequestResult result =
+            controller->requestClose(currentTimeMs);
         return {
             result == CloseRequestResult::Closed,
             result == CloseRequestResult::Closed

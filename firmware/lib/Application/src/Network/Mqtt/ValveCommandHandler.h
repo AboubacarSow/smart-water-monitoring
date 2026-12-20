@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "ZoneController.h"
 
 struct ValveCommandResult {
@@ -14,21 +16,18 @@ public:
     ValveCommandHandler(
         const char* deviceId,
         const char* zone1HardwareId,
-        ZoneController& zone1Controller,
-        const char* zone2HardwareId,
-        ZoneController& zone2Controller
+        ZoneController& zone1Controller
     );
 
     ValveCommandResult handle(
         const char* deviceId,
         const char* zoneHardwareId,
-        const char* targetState
+        const char* targetState,
+        std::uint32_t currentTimeMs = 0
     );
 
 private:
     const char* deviceId;
     const char* zone1HardwareId;
     ZoneController& zone1Controller;
-    const char* zone2HardwareId;
-    ZoneController& zone2Controller;
 };

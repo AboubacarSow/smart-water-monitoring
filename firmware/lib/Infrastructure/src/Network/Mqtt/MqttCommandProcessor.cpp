@@ -212,7 +212,8 @@ void MqttCommandProcessor::handleMessage(
         valveCommandHandler.handle(
             commandDeviceId,
             zoneId,
-            targetState
+            targetState,
+            millis()
         );
     if (result.hasReportedState) {
         deviceReporter.publishValveState(zoneId, result.reportedState);

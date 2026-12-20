@@ -10,7 +10,7 @@ LeakMonitor::LeakMonitor(
       zoneController(zoneController) {
 }
 
-LeakMonitorUpdate LeakMonitor::poll() {
+LeakMonitorUpdate LeakMonitor::poll(std::uint32_t currentTimeMs) {
     const LeakStatus rawStatus = leakSensor.readStatus();
 
     if (!debounceFilter.update(rawStatus)) {
@@ -26,7 +26,7 @@ LeakMonitorUpdate LeakMonitor::poll() {
     const LeakStatus confirmedStatus = debounceFilter.getStatus();
     const ValveState previousValveState = zoneController.getValveState();
     const LeakHandlingResult handlingResult =
-        zoneController.handleLeakStatusUpdate(confirmedStatus);
+        zoneController.handleLeakStatusUpdate(confirmedStatus, currentTimeMs);
     const bool valveStateChanged =
         zoneController.getValveState() != previousValveState;
     const bool leakDetected = (confirmedStatus == LeakStatus::Wet);

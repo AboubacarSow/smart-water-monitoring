@@ -63,28 +63,18 @@ GpioValveControl zone1Valve(
     }
 );
 
-GpioValveControl zone2Valve(
-    gpio,
-    {
-        HardwareConfig::Zone2ValvePin,
-        HardwareConfig::ValveActiveHigh
-    }
-);
-
 Zone zone1(ZoneId::Zone1);
-Zone zone2(ZoneId::Zone2);
 SafetyManager safetyManager;
 
 ZoneController zone1Controller(
     zone1,
     safetyManager,
-    zone1Valve
-);
-
-ZoneController zone2Controller(
-    zone2,
-    safetyManager,
-    zone2Valve
+    zone1Valve,
+    {
+        HardwareConfig::FlowValveVerificationWindowMs,
+        HardwareConfig::FlowValveVerificationMinimumPulses,
+        HardwareConfig::FlowValveVerificationNoFlowSamples
+    }
 );
 
 LeakMonitor zone1LeakMonitor(
@@ -96,9 +86,7 @@ LeakMonitor zone1LeakMonitor(
 ValveCommandHandler valveCommandHandler(
     NetworkConfig::MqttClientId,
     HardwareConfig::Zone1HardwareId,
-    zone1Controller,
-    HardwareConfig::Zone2HardwareId,
-    zone2Controller
+    zone1Controller
 );
 
 ArduinoWiFiConnection wifiConnection;
@@ -158,7 +146,6 @@ void setup() {
     Serial.println("[GPIO] Initializing valves...");
 
     zone1Valve.begin();
-    zone2Valve.begin();
 
 
     Serial.println("[GPIO] Valve outputs initialized.");
@@ -220,7 +207,8 @@ void loop() {
             currentTimeMs - lastLeakSensorSampleMs
         ) >= HardwareConfig::LeakSensorSampleIntervalMs
     ) {
-        const LeakMonitorUpdate leakUpdate = zone1LeakMonitor.poll();
+        const LeakMonitorUpdate leakUpdate =
+            zone1LeakMonitor.poll(currentTimeMs);
 
         if (leakUpdate.statusChanged) {
             Serial.printf(
@@ -263,6 +251,39 @@ void loop() {
 
         const std::uint32_t pulseCount =
             zone1FlowPulseCounter.takePulseCount();
+
+        const ValveState previousValveState = zone1.getValveState();
+        const FlowVerificationOutcome verificationOutcome =
+            zone1Controller.observeFlowSample(
+                pulseCount,
+                currentTimeMs
+            );
+
+        if (zone1.getValveState() != previousValveState) {
+            pendingZone1ValveStateReport = true;
+            zone1ValveStateReportAttempted = false;
+        }
+
+        switch (verificationOutcome) {
+            case FlowVerificationOutcome::OpenVerified:
+                Serial.println("[Valve] Zone 1 Open state verified by flow.");
+                break;
+            case FlowVerificationOutcome::ClosedVerified:
+                Serial.println("[Valve] Zone 1 Closed state verified by flow.");
+                break;
+            case FlowVerificationOutcome::OpenInconclusive:
+                Serial.println(
+                    "[Valve] Zone 1 Open verification inconclusive: no sufficient flow."
+                );
+                break;
+            case FlowVerificationOutcome::CloseInconclusive:
+                Serial.println(
+                    "[Valve] Zone 1 Close verification inconclusive: flow continued."
+                );
+                break;
+            case FlowVerificationOutcome::None:
+                break;
+        }
 
         if (!zone1FlowMeasurement.update(
             pulseCount,
@@ -320,10 +341,6 @@ void loop() {
                 pendingZone1ValveStateReport = false;
                 zone1ValveStateReportAttempted = false;
             }
-            mqttDeviceReporter.publishValveState(
-                HardwareConfig::Zone2HardwareId,
-                zone2.getValveState()
-            );
         }
         availabilityAttempted = true;
         lastAvailabilityAttemptMs = currentTimeMs;
