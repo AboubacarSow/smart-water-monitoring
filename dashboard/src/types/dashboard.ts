@@ -19,7 +19,8 @@ export type LeakDetectionSource =
   | "AnomalyDetection";
 
 export interface TelemetryDto {
-  measurementId: string;
+  messageId?: string;
+  measurementId?: string;
   flowRateLitersPerMinute: number;
   totalVolumeLiters: number;
   measuredAt: string;

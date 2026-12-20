@@ -1,15 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { DeviceZoneDto } from "../types/dashboard";
-import type { ValveCommandDto, ValveState } from "../types/valveCommand";
+import type {
+  ValveCommandDto,
+  ValveCommandStatus,
+  ValveState,
+} from "../types/valveCommand";
 import { valveCommandApi } from "../api/valveCommandApi";
 import type { ValveDto, ValveReportedState } from "../types/valve";
 import { valveApi } from "../api/valveApi";
-import { Eye, History, RefreshCw, X } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Eye,
+  History,
+  Loader2,
+  RefreshCw,
+  X,
+} from "lucide-react";
+import ZoneTelemetryModal from "./ZoneTelemetryModal";
 
 interface Props {
   deviceHardwareId: string;
   zone: DeviceZoneDto;
+  hasActiveLeak?: boolean;
+  onValveStateChanged?: () => void;
 }
+
+interface ActiveCommandTracker {
+  id: string;
+  targetState: ValveState;
+  status: ValveCommandStatus;
+}
+
+const COMMAND_POLL_INTERVAL_MS = 1500;
+const COMMAND_POLL_MAX_ATTEMPTS = 12;
 
 function formatDate(value: string | null): string {
   if (!value) return "Not reported";
@@ -26,43 +50,80 @@ function formatCommandId(value: string): string {
   return value.length > 12 ? `${value.slice(0, 8)}...` : value;
 }
 
-function FlowSparkline({ points }: { points: number[] }) {
+function FlowSparkline({
+  points,
+  onClick,
+}: {
+  points: number[];
+  onClick: () => void;
+}) {
+  const gradientId = useId();
   if (points.length < 2) return null;
 
   const max = Math.max(...points, 1);
   const min = Math.min(...points, 0);
   const range = max - min || 1;
-  const width = 96;
-  const height = 26;
+  const width = 124;
+  const height = 32;
 
-  const coords = points
-    .map((val, idx) => {
-      const x = (idx / (points.length - 1)) * width;
-      const y = height - ((val - min) / range) * (height - 6) - 3;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
+  const coords = points.map((val, idx) => {
+    const x = (idx / (points.length - 1)) * (width - 6) + 3;
+    const y = height - ((val - min) / range) * (height - 8) - 4;
+    return { x, y };
+  });
+
+  const polylinePoints = coords
+    .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
     .join(" ");
 
+  const areaPath =
+    `M ${coords[0].x.toFixed(1)} ${height} ` +
+    coords.map((c) => `L ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(" ") +
+    ` L ${coords[coords.length - 1].x.toFixed(1)} ${height} Z`;
+
+  const last = coords[coords.length - 1];
+
   return (
-    <svg
-      width={width}
-      height={height}
-      className="flow-sparkline"
-      aria-hidden="true"
+    <button
+      type="button"
+      className="sparkline-button"
+      onClick={onClick}
+      title="Open interactive telemetry chart"
+      aria-label="Open interactive telemetry chart"
     >
-      <polyline
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={coords}
-      />
-    </svg>
+      <svg
+        width={width}
+        height={height}
+        className="flow-sparkline"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        <path d={areaPath} fill={`url(#${gradientId})`} />
+        <polyline
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={polylinePoints}
+        />
+        <circle cx={last.x} cy={last.y} r="2.75" fill="currentColor" />
+      </svg>
+    </button>
   );
 }
 
-export default function ZoneCard({ deviceHardwareId, zone }: Props) {
+export default function ZoneCard({
+  deviceHardwareId,
+  zone,
+  hasActiveLeak = false,
+  onValveStateChanged,
+}: Props) {
   const measurement = zone.latestMeasurement;
   const flowMeasurements = [...zone.measurements].sort(
     (a, b) =>
@@ -80,6 +141,8 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
     zone.valve?.reportedState ?? valveDetails?.reportedState ?? "Unknown";
 
   const [loading, setLoading] = useState(false);
+  const [activeCommand, setActiveCommand] =
+    useState<ActiveCommandTracker | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackType, setFeedbackType] = useState<"success" | "error" | null>(
     null,
@@ -90,7 +153,135 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [commands, setCommands] = useState<ValveCommandDto[]>([]);
 
+  const [telemetryOpen, setTelemetryOpen] = useState(false);
+
+  const pollTimerRef = useRef<number | null>(null);
+  const trackedCommandIdRef = useRef<string | null>(null);
+
+  const stopCommandPolling = useCallback(() => {
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    trackedCommandIdRef.current = null;
+  }, []);
+
+  const loadValveDetails = useCallback(async () => {
+    setValveDetailsLoading(true);
+    setValveDetailsError(null);
+
+    try {
+      const result = await valveApi.getByDeviceZone(
+        deviceHardwareId,
+        zone.hardwareId,
+      );
+      setValveDetails(result);
+    } catch (error) {
+      console.error("Failed to load valve details:", error);
+      setValveDetails(null);
+      setValveDetailsError("Unable to load valve details.");
+    } finally {
+      setValveDetailsLoading(false);
+    }
+  }, [deviceHardwareId, zone.hardwareId]);
+
+  const startCommandPolling = useCallback(
+    (commandId: string, targetState: ValveState) => {
+      const schedulePoll = (attempt: number) => {
+        pollTimerRef.current = window.setTimeout(async () => {
+          if (trackedCommandIdRef.current !== commandId) return;
+
+          try {
+            const latestCommands = await valveCommandApi.getAllByDeviceZone(
+              deviceHardwareId,
+              zone.hardwareId,
+              10,
+            );
+            if (trackedCommandIdRef.current !== commandId) return;
+
+            setCommands(latestCommands);
+            const matched = latestCommands.find(
+              (item) => item.id === commandId,
+            );
+
+            if (matched) {
+              if (matched.status === "Executed") {
+                stopCommandPolling();
+                setActiveCommand(null);
+                setFeedback(
+                  `Valve ${targetState === "Open" ? "opened" : "closed"} (${formatCommandId(commandId)})`,
+                );
+                setFeedbackType("success");
+                void loadValveDetails();
+                onValveStateChanged?.();
+                return;
+              }
+
+              if (matched.status === "Failed") {
+                stopCommandPolling();
+                setActiveCommand(null);
+                setFeedback(
+                  matched.failureReason
+                    ? `Command failed: ${matched.failureReason}`
+                    : "Valve command failed on device.",
+                );
+                setFeedbackType("error");
+                void loadValveDetails();
+                onValveStateChanged?.();
+                return;
+              }
+
+              if (matched.status === "Expired") {
+                stopCommandPolling();
+                setActiveCommand(null);
+                setFeedback("Valve command expired before device responded.");
+                setFeedbackType("error");
+                return;
+              }
+
+              setActiveCommand({
+                id: commandId,
+                targetState,
+                status: matched.status,
+              });
+            }
+
+            if (attempt + 1 >= COMMAND_POLL_MAX_ATTEMPTS) {
+              stopCommandPolling();
+              setActiveCommand(null);
+              setFeedback(
+                `Command still pending (${formatCommandId(commandId)}). Check Command history.`,
+              );
+              setFeedbackType("success");
+              return;
+            }
+
+            schedulePoll(attempt + 1);
+          } catch (error) {
+            console.error("Failed to poll valve command status:", error);
+            if (attempt + 1 >= COMMAND_POLL_MAX_ATTEMPTS) {
+              stopCommandPolling();
+              setActiveCommand(null);
+              return;
+            }
+            schedulePoll(attempt + 1);
+          }
+        }, COMMAND_POLL_INTERVAL_MS);
+      };
+
+      schedulePoll(0);
+    },
+    [
+      deviceHardwareId,
+      loadValveDetails,
+      onValveStateChanged,
+      stopCommandPolling,
+      zone.hardwareId,
+    ],
+  );
+
   async function handleValveCommand(targetState: ValveState) {
+    stopCommandPolling();
     setLoading(true);
     setFeedback(null);
     setFeedbackType(null);
@@ -110,6 +301,13 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
       if (result.status === "Registered") {
         setFeedback(`Command queued (${formatCommandId(result.commandId)})`);
         setFeedbackType("success");
+        setActiveCommand({
+          id: result.commandId,
+          targetState,
+          status: "Pending",
+        });
+        trackedCommandIdRef.current = result.commandId;
+        startCommandPolling(result.commandId, targetState);
       } else {
         setFeedback(`Registration failed: ${result.status}`);
         setFeedbackType("error");
@@ -147,34 +345,21 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
     await loadCommandHistory();
   }
 
+  async function openValveDetails() {
+    setShowValveDetails(true);
+    await loadValveDetails();
+  }
+
   const sortedCommands = [...commands].sort(
     (a, b) =>
       new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 
-  const loadValveDetails = useCallback(async () => {
-    setValveDetailsLoading(true);
-    setValveDetailsError(null);
-
-    try {
-      const result = await valveApi.getByDeviceZone(
-        deviceHardwareId,
-        zone.hardwareId,
-      );
-      setValveDetails(result);
-    } catch (error) {
-      console.error("Failed to load valve details:", error);
-      setValveDetails(null);
-      setValveDetailsError("Unable to load valve details.");
-    } finally {
-      setValveDetailsLoading(false);
-    }
-  }, [deviceHardwareId, zone.hardwareId]);
-
-  async function openValveDetails() {
-    setShowValveDetails(true);
-    await loadValveDetails();
-  }
+  useEffect(() => {
+    return () => {
+      stopCommandPolling();
+    };
+  }, [stopCommandPolling]);
 
   useEffect(() => {
     if (!feedback) return;
@@ -182,7 +367,7 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
     const timerId = window.setTimeout(() => {
       setFeedback(null);
       setFeedbackType(null);
-    }, 4500);
+    }, 5000);
 
     return () => {
       window.clearTimeout(timerId);
@@ -205,14 +390,24 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
     };
   }, [showValveDetails, historyOpen]);
 
+  const commandBusy = loading || activeCommand !== null;
+
   return (
-    <article className={`zone-card ${!zone.isEnabled ? "is-disabled" : ""}`}>
+    <article
+      className={`zone-card ${!zone.isEnabled ? "is-disabled" : ""} ${hasActiveLeak ? "has-active-leak" : ""}`}
+    >
       {/* 1. Clean Header: Identity + Single Authoritative Valve Status */}
       <div className="zone-header">
         <div>
           <div className="zone-title-group">
             <h4>{zone.name}</h4>
             <span className="zone-hardware-id">{zone.hardwareId}</span>
+            {hasActiveLeak && (
+              <span className="zone-leak-badge">
+                <AlertTriangle size={12} strokeWidth={2.2} />
+                <span>Leak active</span>
+              </span>
+            )}
           </div>
           <span className="zone-substatus">
             {zone.isEnabled ? "Monitoring active" : "Zone disabled"} · Updated{" "}
@@ -241,6 +436,7 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
             points={flowMeasurements.map(
               (item) => item.flowRateLitersPerMinute,
             )}
+            onClick={() => setTelemetryOpen(true)}
           />
         </div>
 
@@ -256,11 +452,28 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
       </div>
 
       <div className="valve-controls">
+        {activeCommand && (
+          <div className="command-progress-banner" role="status">
+            <Loader2 size={14} className="icon-spin" />
+            <span>
+              {activeCommand.targetState === "Open"
+                ? "Opening valve"
+                : "Closing valve"}
+              …
+            </span>
+            <span
+              className={`command-status ${activeCommand.status.toLowerCase()}`}
+            >
+              {activeCommand.status}
+            </span>
+          </div>
+        )}
+
         <div className="valve-actions">
           <button
             type="button"
             className="open-valve-button"
-            disabled={loading || !zone.isEnabled || valveState === "Open"}
+            disabled={commandBusy || !zone.isEnabled || valveState === "Open"}
             onClick={() => void handleValveCommand("Open")}
           >
             {loading ? "Sending..." : "Open valve"}
@@ -269,7 +482,7 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
           <button
             type="button"
             className="close-valve-button"
-            disabled={loading || !zone.isEnabled || valveState === "Closed"}
+            disabled={commandBusy || !zone.isEnabled || valveState === "Closed"}
             onClick={() => void handleValveCommand("Closed")}
           >
             {loading ? "Sending..." : "Close valve"}
@@ -280,20 +493,31 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
           <button
             type="button"
             className="ghost-link-button"
-            onClick={() => void openValveDetails()}
+            onClick={() => setTelemetryOpen(true)}
           >
-            <Eye size={14} />
-            <span>Valve details</span>
+            <Activity size={14} />
+            <span>Telemetry chart</span>
           </button>
 
-          <button
-            type="button"
-            className="ghost-link-button"
-            onClick={() => void openCommandHistory()}
-          >
-            <History size={14} />
-            <span>Command history</span>
-          </button>
+          <div className="zone-utility-group">
+            <button
+              type="button"
+              className="ghost-link-button"
+              onClick={() => void openValveDetails()}
+            >
+              <Eye size={14} />
+              <span>Valve details</span>
+            </button>
+
+            <button
+              type="button"
+              className="ghost-link-button"
+              onClick={() => void openCommandHistory()}
+            >
+              <History size={14} />
+              <span>History</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -317,6 +541,17 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
             ×
           </button>
         </div>
+      )}
+
+      {/* Interactive Telemetry Chart Modal */}
+      {telemetryOpen && (
+        <ZoneTelemetryModal
+          deviceHardwareId={deviceHardwareId}
+          zoneHardwareId={zone.hardwareId}
+          zoneName={zone.name}
+          liveMeasurements={zone.measurements}
+          onClose={() => setTelemetryOpen(false)}
+        />
       )}
 
       {/* Valve Details Modal */}
@@ -391,7 +626,7 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
         </div>
       )}
 
-      {/* Command History Modal (keeps ZoneCard height clean & symmetric) */}
+      {/* Command History Modal */}
       {historyOpen && (
         <div className="modal-overlay" onClick={() => setHistoryOpen(false)}>
           <section
@@ -415,7 +650,10 @@ export default function ZoneCard({ deviceHardwareId, zone }: Props) {
                   disabled={historyLoading}
                   onClick={() => void loadCommandHistory()}
                 >
-                  <RefreshCw size={14} />
+                  <RefreshCw
+                    size={14}
+                    className={historyLoading ? "icon-spin" : ""}
+                  />
                   <span>{historyLoading ? "Refreshing" : "Refresh"}</span>
                 </button>
                 <button
