@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, Plus } from "lucide-react";
+import { AlertTriangle, Plus, Sparkles } from "lucide-react";
 import DashboardHeader from "./components/DashboardHeader";
 import DashboardStats from "./components/DashboardStats";
 import DeviceCard from "./components/DeviceCard";
@@ -66,6 +66,38 @@ function App() {
   const activeLeaks = dashboard.leakEvents.filter(
     (event) => event.status === "Active",
   );
+  const activeSensorLeaks = activeLeaks.filter(
+    (event) => event.detectionSource === "PhysicalSensor",
+  );
+  const activeAiAnomalies = activeLeaks.filter(
+    (event) => event.detectionSource === "AnomalyDetection",
+  );
+  const activeRuleLeaks = activeLeaks.filter(
+    (event) => event.detectionSource === "RuleBased",
+  );
+
+  const isAdvisoryOnly =
+    activeLeaks.length > 0 &&
+    activeSensorLeaks.length === 0 &&
+    activeRuleLeaks.length === 0 &&
+    activeAiAnomalies.length > 0;
+
+  const alertSummaryParts: string[] = [];
+  if (activeSensorLeaks.length > 0) {
+    alertSummaryParts.push(
+      `${activeSensorLeaks.length} sensor ${activeSensorLeaks.length === 1 ? "leak" : "leaks"} (auto-shutoff)`,
+    );
+  }
+  if (activeAiAnomalies.length > 0) {
+    alertSummaryParts.push(
+      `${activeAiAnomalies.length} AI ${activeAiAnomalies.length === 1 ? "anomaly" : "anomalies"} (advisory)`,
+    );
+  }
+  if (activeRuleLeaks.length > 0) {
+    alertSummaryParts.push(
+      `${activeRuleLeaks.length} rule-based ${activeRuleLeaks.length === 1 ? "alert" : "alerts"}`,
+    );
+  }
 
   const affectedZonesSummary = Array.from(
     new Set(
@@ -91,19 +123,26 @@ function App() {
         )}
 
         {activeLeaks.length > 0 && (
-          <div className="leak-alert-banner" role="alert">
+          <div
+            className={`leak-alert-banner ${isAdvisoryOnly ? "advisory" : ""}`}
+            role="alert"
+          >
             <div className="leak-alert-content">
               <div className="leak-alert-icon" aria-hidden="true">
-                <AlertTriangle size={20} strokeWidth={2.2} />
+                {isAdvisoryOnly ? (
+                  <Sparkles size={20} strokeWidth={2.2} />
+                ) : (
+                  <AlertTriangle size={20} strokeWidth={2.2} />
+                )}
               </div>
               <div>
-                <strong>
-                  {activeLeaks.length}{" "}
-                  {activeLeaks.length === 1
-                    ? "active leak detected"
-                    : "active leaks detected"}
-                </strong>
-                <p>Affected zones: {affectedZonesSummary}</p>
+                <strong>{alertSummaryParts.join(" · ")}</strong>
+                <p>
+                  Affected zones: {affectedZonesSummary}
+                  {isAdvisoryOnly
+                    ? " · Valve not automatically closed"
+                    : ""}
+                </p>
               </div>
             </div>
 
@@ -164,7 +203,12 @@ function App() {
                 <DeviceCard
                   key={device.hardwareId}
                   device={device}
-                  activeLeakZoneIds={activeLeaks
+                  activeSensorLeakZoneIds={activeSensorLeaks
+                    .filter(
+                      (event) => event.deviceHardwareId === device.hardwareId,
+                    )
+                    .map((event) => event.zoneHardwareId)}
+                  activeAiAnomalyZoneIds={activeAiAnomalies
                     .filter(
                       (event) => event.deviceHardwareId === device.hardwareId,
                     )

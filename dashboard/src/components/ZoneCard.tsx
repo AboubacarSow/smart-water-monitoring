@@ -15,6 +15,7 @@ import {
   History,
   Loader2,
   RefreshCw,
+  Sparkles,
   X,
 } from "lucide-react";
 import ZoneTelemetryModal from "./ZoneTelemetryModal";
@@ -22,7 +23,8 @@ import ZoneTelemetryModal from "./ZoneTelemetryModal";
 interface Props {
   deviceHardwareId: string;
   zone: DeviceZoneDto;
-  hasActiveLeak?: boolean;
+  hasActiveSensorLeak?: boolean;
+  hasActiveAiAnomaly?: boolean;
   onValveStateChanged?: () => void;
 }
 
@@ -121,7 +123,8 @@ function FlowSparkline({
 export default function ZoneCard({
   deviceHardwareId,
   zone,
-  hasActiveLeak = false,
+  hasActiveSensorLeak = false,
+  hasActiveAiAnomaly = false,
   onValveStateChanged,
 }: Props) {
   const measurement = zone.latestMeasurement;
@@ -394,7 +397,7 @@ export default function ZoneCard({
 
   return (
     <article
-      className={`zone-card ${!zone.isEnabled ? "is-disabled" : ""} ${hasActiveLeak ? "has-active-leak" : ""}`}
+      className={`zone-card ${!zone.isEnabled ? "is-disabled" : ""} ${hasActiveSensorLeak ? "has-active-leak" : hasActiveAiAnomaly ? "has-ai-anomaly" : ""}`}
     >
       {/* 1. Clean Header: Identity + Single Authoritative Valve Status */}
       <div className="zone-header">
@@ -402,10 +405,22 @@ export default function ZoneCard({
           <div className="zone-title-group">
             <h4>{zone.name}</h4>
             <span className="zone-hardware-id">{zone.hardwareId}</span>
-            {hasActiveLeak && (
-              <span className="zone-leak-badge">
+            {hasActiveSensorLeak && (
+              <span
+                className="zone-leak-badge"
+                title="Physical sensor detected a leak and closed the valve"
+              >
                 <AlertTriangle size={12} strokeWidth={2.2} />
-                <span>Leak active</span>
+                <span>Sensor leak</span>
+              </span>
+            )}
+            {hasActiveAiAnomaly && (
+              <span
+                className="zone-ai-badge"
+                title="On-device AI model detected a flow anomaly (advisory only)"
+              >
+                <Sparkles size={12} strokeWidth={2.2} />
+                <span>AI anomaly</span>
               </span>
             )}
           </div>
