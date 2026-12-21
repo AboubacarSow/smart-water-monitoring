@@ -1,4 +1,6 @@
 using SmartWater.Application.Models;
+using SmartWater.Application.Abstractions.Dashboard;
+using SmartWater.Application.Dashboard.Events;
 using SmartWater.Domain.Enums;
 
 namespace SmartWater.Application.ValveStates.Recording;
@@ -56,15 +58,18 @@ public sealed class RecordDeviceStateHandler
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly IDatabaseExceptionClassifier _exceptionClassifier;
+    private readonly IDashboardEventPublisher _dashboardEventPublisher;
     private readonly TimeProvider _timeProvider ;
 
     public RecordDeviceStateHandler(
         IApplicationDbContext dbContext,
         IDatabaseExceptionClassifier exceptionClassifier,
+        IDashboardEventPublisher dashboardEventPublisher,
         TimeProvider timeProvider)
     {
         _dbContext = dbContext;
         _exceptionClassifier = exceptionClassifier;
+        _dashboardEventPublisher = dashboardEventPublisher;
         _timeProvider = timeProvider;
     }
 
@@ -141,6 +146,17 @@ public sealed class RecordDeviceStateHandler
         {
             return new RecordDeviceStateResult(
                 DeviceStateRecordingStatus.Duplicate);
+        }
+
+        if (!isStale)
+        {
+            await _dashboardEventPublisher.PublishValveStateRecordedAsync(
+                new ValveStateRecordedEvent(
+                    request.DeviceHardwareId,
+                    request.ZoneHardwareId,
+                    request.ReportedState,
+                    request.ReportedAt),
+                cancellationToken);
         }
 
         return Result(

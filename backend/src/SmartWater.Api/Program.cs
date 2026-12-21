@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Carter;
 using MQTTnet;
+using Microsoft.AspNetCore.SignalR;
 using SmartWater.Api.BackgroundServices;
 using SmartWater.Api.Messaging;
 using SmartWater.Application.Extensions;
@@ -60,7 +61,10 @@ builder.Services.AddSingleton<
     IOutboxMessagePublisher,
     MqttOutboxMessagePublisher>();
 
-builder.Services.AddSignalR();
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options =>
+        options.PayloadSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter()));
 
 builder.Services.AddSingleton<
     IDashboardEventPublisher,

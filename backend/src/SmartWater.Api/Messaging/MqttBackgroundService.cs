@@ -169,13 +169,18 @@ public sealed class MqttBackgroundService : BackgroundService
         await base.StopAsync(cancellationToken);
     }
 
-    private async Task HandleMessageAsync(
-    MqttApplicationMessageReceivedEventArgs args)
+    private Task HandleMessageAsync(
+        MqttApplicationMessageReceivedEventArgs args)
     {
-        var message = args.ApplicationMessage;
-        var topic = message.Topic;
-        var payload = message.ConvertPayloadToString();
+        return HandleMessageAsync(
+            args.ApplicationMessage.Topic,
+            args.ApplicationMessage.ConvertPayloadToString());
+    }
 
+    internal async Task HandleMessageAsync(
+        string topic,
+        string payload)
+    {
         try
         {
             var segments = topic.Split('/');
@@ -574,11 +579,15 @@ public sealed class MqttBackgroundService : BackgroundService
             return;
         }
 
-        // This handler currently supports leak detection events only.
-        if (!string.Equals(
+        var isLeakDetected = string.Equals(
             eventMessage.EventType,
             "LeakDetected",
-            StringComparison.OrdinalIgnoreCase))
+            StringComparison.OrdinalIgnoreCase);
+        var isLeakCleared = string.Equals(
+            eventMessage.EventType,
+            "LeakCleared",
+            StringComparison.OrdinalIgnoreCase);
+        if (!isLeakDetected && !isLeakCleared)
         {
             _logger.LogWarning(
                 "Unsupported device event type: {EventType}.",
@@ -598,6 +607,14 @@ public sealed class MqttBackgroundService : BackgroundService
             return;
         }
 
+        if (isLeakCleared &&
+            detectionSource != LeakDetectionSource.PhysicalSensor)
+        {
+            _logger.LogWarning(
+                "Only a physical sensor can clear physical leak events.");
+            return;
+        }
+
         if (!Enum.TryParse<LeakSeverity>(
                 eventMessage.Severity,
                 true,
@@ -614,6 +631,26 @@ public sealed class MqttBackgroundService : BackgroundService
 
         var mediator = scope.ServiceProvider
             .GetRequiredService<IMediator>();
+
+        if (isLeakCleared)
+        {
+            var clearCommand = new ResolvePhysicalLeakEventsCommand(
+                eventMessage.MessageId,
+                eventMessage.DeviceId,
+                eventMessage.ZoneId,
+                eventMessage.OccurredAt);
+
+            var clearResult = await mediator.Send(
+                clearCommand,
+                CancellationToken.None);
+
+            _logger.LogInformation(
+                "Physical leak clear processed. Device: {DeviceId}, Zone: {ZoneId}, Status: {Status}",
+                eventMessage.DeviceId,
+                eventMessage.ZoneId,
+                clearResult.Status);
+            return;
+        }
 
         var command = new RecordLeakEventCommand(
             eventMessage.MessageId,

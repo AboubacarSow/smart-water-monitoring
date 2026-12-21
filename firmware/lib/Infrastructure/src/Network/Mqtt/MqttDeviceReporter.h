@@ -22,6 +22,7 @@ public:
         const char* source,
         const char* severity
     );
+    bool publishLeakCleared(const char* zoneId);
     bool publishCommandAcknowledgment(
         const char* commandId,
         const char* status,
@@ -30,6 +31,12 @@ public:
 
 private:
     bool publish(const char* messageType, const char* payload);
+    bool publishLeakEvent(
+        const char* zoneId,
+        const char* eventType,
+        const char* source,
+        const char* severity
+    );
 
     EspMqttClientAdapter& mqttClient;
     const char* deviceId;

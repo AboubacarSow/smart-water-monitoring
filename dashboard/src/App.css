@@ -166,6 +166,25 @@
   padding: 36px 0 48px;
 }
 
+.dashboard-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  align-items: start;
+  gap: 24px;
+}
+
+.dashboard-primary {
+  min-width: 0;
+}
+
+.dashboard-sidebar {
+  position: sticky;
+  top: 96px;
+  min-width: 0;
+  max-height: calc(100vh - 112px);
+  overflow-y: auto;
+}
+
 .page-introduction {
   margin-bottom: 24px;
 }
@@ -1538,6 +1557,16 @@
 @media (max-width: 1000px) {
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-sidebar {
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
 }
 

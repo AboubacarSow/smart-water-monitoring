@@ -119,7 +119,7 @@ public sealed class RegisterDeviceCommandHandler
             device.UpdateName(command.Name);
         }
 
-        device.MarkSeen(now, command.FirmwareVersion);
+        device.UpdateFirmwareVersion(command.FirmwareVersion);
 
         var existingZones = await _dbContext.Zones
             .Where(z => z.DeviceId == device.Id)

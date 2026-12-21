@@ -18,7 +18,7 @@ void logWiFiState(WiFiConnectionState state) {
             Serial.println("[WiFi] Connected");
             break;
         case WiFiConnectionState::Disconnected:
-            Serial.println("[WiFi] Disconnected");
+            Serial.println("[WiFi] Disconnected; retry scheduled");
             break;
     }
 }

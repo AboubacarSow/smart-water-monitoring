@@ -40,4 +40,4 @@ public record GetAllLeakEventsParameters(
     [FromQuery(Name = "from")]DateTimeOffset? From,
     [FromQuery(Name = "to")]DateTimeOffset? To,
     [FromQuery(Name = "limit")]int? Limit,
-    [FromQuery(Name = "status")]LeakEventStatus Status = LeakEventStatus.Active);
+    [FromQuery(Name = "status")]LeakEventStatus? Status = null);

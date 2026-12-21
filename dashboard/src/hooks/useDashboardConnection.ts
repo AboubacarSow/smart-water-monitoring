@@ -3,10 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   HubConnection,
   HubConnectionBuilder,
+  HubConnectionState,
   LogLevel,
 } from "@microsoft/signalr";
 import type { ConnectionStatus } from "../types/dashboard";
 import type { TelemetryRecordedEvent } from "../types/telemetry";
+import type { LeakEventDto } from "../types/dashboard";
+import type { ValveStateRecordedEvent } from "../types/dashboard";
 
 interface UseDashboardConnectionResult {
   connectionStatus: ConnectionStatus;
@@ -14,6 +17,8 @@ interface UseDashboardConnectionResult {
 
 export function useDashboardConnection(
   onTelemetryRecorded: (event: TelemetryRecordedEvent) => void,
+  onLeakEventRecorded: (event: LeakEventDto) => void,
+  onValveStateRecorded: (event: ValveStateRecordedEvent) => void,
   onReconnected?: () => void,
 ): UseDashboardConnectionResult {
   const [connectionStatus, setConnectionStatus] =
@@ -33,6 +38,8 @@ export function useDashboardConnection(
       .build();
 
     connection.on("TelemetryRecorded", onTelemetryRecorded);
+    connection.on("LeakEventRecorded", onLeakEventRecorded);
+    connection.on("ValveStateRecorded", onValveStateRecorded);
 
     connection.onreconnecting(() => {
       setConnectionStatus("Reconnecting");
@@ -48,7 +55,26 @@ export function useDashboardConnection(
     });
 
     let isMounted = true;
+    let retryTimerId: number | undefined;
+
+    const scheduleStartRetry = () => {
+      if (!isMounted || retryTimerId !== undefined) return;
+
+      retryTimerId = window.setTimeout(() => {
+        retryTimerId = undefined;
+        void startConnection();
+      }, 5000);
+    };
+
     const startConnection = async () => {
+      if (
+        !isMounted ||
+        connection.state !== HubConnectionState.Disconnected
+      ) {
+        return;
+      }
+
+      setConnectionStatus("Connecting");
       try {
         await connection.start();
         if (isMounted) {
@@ -59,17 +85,30 @@ export function useDashboardConnection(
         if (isMounted) {
           setConnectionStatus("Disconnected");
         }
+        scheduleStartRetry();
       }
     };
+
+    connection.onclose(() => {
+      if (isMounted) {
+        setConnectionStatus("Disconnected");
+      }
+      scheduleStartRetry();
+    });
 
     void startConnection();
 
     return () => {
       isMounted = false;
+      if (retryTimerId !== undefined) {
+        window.clearTimeout(retryTimerId);
+      }
       connection.off("TelemetryRecorded", onTelemetryRecorded);
+      connection.off("LeakEventRecorded", onLeakEventRecorded);
+      connection.off("ValveStateRecorded", onValveStateRecorded);
       void connection.stop();
     };
-  }, [onTelemetryRecorded]);
+  }, [onTelemetryRecorded, onLeakEventRecorded, onValveStateRecorded]);
 
   return { connectionStatus };
 }

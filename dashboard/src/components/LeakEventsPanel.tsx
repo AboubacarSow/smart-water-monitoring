@@ -9,6 +9,9 @@ import type {
 
 interface Props {
   events: LeakEventDto[];
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 type StatusFilter = "All" | LeakEventStatus;
@@ -98,7 +101,12 @@ function SourceBadge({ source }: { source: LeakDetectionSource }) {
   );
 }
 
-export default function LeakEventsPanel({ events }: Props) {
+export default function LeakEventsPanel({
+  events,
+  loading = false,
+  error = null,
+  onRetry,
+}: Props) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("All");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("All");
@@ -145,7 +153,12 @@ export default function LeakEventsPanel({ events }: Props) {
       })
       .sort(
         (a, b) =>
-          new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime(),
+          new Date(
+            b.resolvedAt ?? b.acknowledgedAt ?? b.detectedAt,
+          ).getTime() -
+          new Date(
+            a.resolvedAt ?? a.acknowledgedAt ?? a.detectedAt,
+          ).getTime(),
       );
   }, [events, statusFilter, severityFilter, sourceFilter]);
 
@@ -228,12 +241,33 @@ export default function LeakEventsPanel({ events }: Props) {
         </div>
       )}
 
-      {events.length === 0 ? (
+      {error && (
+        <div className="leak-history-error" role="alert">
+          <span>{error}</span>
+          {onRetry && (
+            <button
+              type="button"
+              className="refresh-button"
+              onClick={onRetry}
+              disabled={loading}
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      {loading && events.length === 0 ? (
+        <div className="leak-history-loading" role="status">
+          <div className="loading-indicator" />
+          <p>Loading leak events...</p>
+        </div>
+      ) : events.length === 0 && !error ? (
         <div className="empty-state">
           <h3>No leak events</h3>
           <p>No leak events have been reported.</p>
         </div>
-      ) : filteredEvents.length === 0 ? (
+      ) : events.length > 0 && filteredEvents.length === 0 ? (
         <div className="empty-state">
           <h3>No matching leak events</h3>
           <p>
@@ -253,10 +287,18 @@ export default function LeakEventsPanel({ events }: Props) {
           </button>
         </div>
       ) : (
-        <div className="leak-list">
+        <div className="leak-list" aria-live="polite" aria-relevant="additions text">
           {filteredEvents.map((event) => {
-            const relativeTime = formatRelativeTime(event.detectedAt, nowMs);
+            const eventTime =
+              event.status === "Resolved" && event.resolvedAt
+                ? event.resolvedAt
+                : event.detectedAt;
+            const relativeTime = formatRelativeTime(eventTime, nowMs);
             const absoluteTime = formatDate(event.detectedAt);
+            const clearedTime =
+              event.status === "Resolved" && event.resolvedAt
+                ? formatDate(event.resolvedAt)
+                : null;
 
             return (
               <article className="leak-item" key={event.id}>
@@ -276,15 +318,22 @@ export default function LeakEventsPanel({ events }: Props) {
                   </div>
 
                   <span className="leak-date" title={absoluteTime}>
-                    Detected {relativeTime ? `${relativeTime} · ` : ""}
-                    {absoluteTime}
+                    {clearedTime ? "Cleared" : "Detected"}{" "}
+                    {relativeTime ? `${relativeTime} · ` : ""}
+                    {clearedTime ?? absoluteTime}
+                    {clearedTime && (
+                      <span className="leak-detected-date">
+                        {" "}
+                        · Detected {absoluteTime}
+                      </span>
+                    )}
                   </span>
                 </div>
 
                 <span
                   className={`status-badge ${event.status.toLowerCase()}`}
                 >
-                  {event.status}
+                  {event.status === "Resolved" ? "Cleared" : event.status}
                 </span>
               </article>
             );

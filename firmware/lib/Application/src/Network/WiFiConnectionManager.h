@@ -3,13 +3,6 @@
 #include <cstdint>
 #include "IWiFiConnection.h"
 
-enum class WiFiConnectionState {
-    NotStarted,
-    Connecting,
-    Connected,
-    Disconnected
-};
-
 class WiFiConnectionManager {
 public:
     explicit WiFiConnectionManager(
@@ -34,7 +27,7 @@ private:
     const char* password = nullptr;
 
     std::uint32_t retryIntervalMs;
-    std::uint32_t lastAttemptMs = 0;
+    std::uint32_t retryScheduledAtMs = 0;
 
     WiFiConnectionState state =
         WiFiConnectionState::NotStarted;

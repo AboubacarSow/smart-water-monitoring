@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Moq;
+using SmartWater.Application.Abstractions.Dashboard;
+using SmartWater.Application.Dashboard.Events;
 using SmartWater.Application.Models;
 using SmartWater.Application.ValveStates.Recording;
 using SmartWater.Domain.Entities;
@@ -16,10 +19,12 @@ public sealed class RecordDeviceStateHandlerTests
     {
         var sqlDatabase = await SqliteTestDatabase.CreateAsync();
         var (device, zone, valve) = await CreateRegisteredValveAsync(sqlDatabase);
+        var dashboardEventPublisher = CreateDashboardEventPublisher();
 
         var handler = new RecordDeviceStateHandler(
             sqlDatabase.DbContext,
             new TestDatabaseExceptionClassifier(),
+            dashboardEventPublisher.Object,
             new FixedTimeProvider(Now));
         var command = CreateCommand();
 
@@ -41,6 +46,16 @@ public sealed class RecordDeviceStateHandlerTests
         Assert.Equal(command.MessageId, receipt.MessageId);
         Assert.Equal(device.Id, receipt.DeviceId);
         Assert.Equal(zone.Id, receipt.ZoneId);
+
+        dashboardEventPublisher.Verify(
+            publisher => publisher.PublishValveStateRecordedAsync(
+                It.Is<ValveStateRecordedEvent>(notification =>
+                    notification.DeviceHardwareId == command.DeviceHardwareId &&
+                    notification.ZoneHardwareId == command.ZoneHardwareId &&
+                    notification.ReportedState == command.ReportedState &&
+                    notification.ReportedAt == command.ReportedAt),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]
@@ -52,6 +67,7 @@ public sealed class RecordDeviceStateHandlerTests
         var handler = new RecordDeviceStateHandler(
             sqlDatabase.DbContext,
             new TestDatabaseExceptionClassifier(),
+            CreateDashboardEventPublisher().Object,
             new FixedTimeProvider(Now));
         Guid messageId = Guid.NewGuid();
         var command = CreateCommand(messageId: messageId);
@@ -83,6 +99,7 @@ public sealed class RecordDeviceStateHandlerTests
         var handler = new RecordDeviceStateHandler(
                 sqlDatabase.DbContext,
                 new TestDatabaseExceptionClassifier(),
+                CreateDashboardEventPublisher().Object,
                 new FixedTimeProvider(Now));
 
         var result = await handler.Handle(
@@ -111,6 +128,7 @@ public sealed class RecordDeviceStateHandlerTests
         var handler = new RecordDeviceStateHandler(
                 sqlDatabase.DbContext,
                 new TestDatabaseExceptionClassifier(),
+                CreateDashboardEventPublisher().Object,
                 new FixedTimeProvider(Now));
 
         var result = await handler.Handle(
@@ -148,6 +166,7 @@ public sealed class RecordDeviceStateHandlerTests
        var handler = new RecordDeviceStateHandler(
             sqlDatabase.DbContext,
             new TestDatabaseExceptionClassifier(),
+            CreateDashboardEventPublisher().Object,
             new FixedTimeProvider(Now));
 
         var result = await handler.Handle(
@@ -179,6 +198,7 @@ public sealed class RecordDeviceStateHandlerTests
         var handler = new RecordDeviceStateHandler(
             sqlDatabase.DbContext,
             new TestDatabaseExceptionClassifier(),
+            CreateDashboardEventPublisher().Object,
             new FixedTimeProvider(Now));
 
         var result = await handler.Handle(
@@ -204,9 +224,11 @@ public sealed class RecordDeviceStateHandlerTests
         valve.ReportState(ValveState.Open, Now);
         await sqlDatabase.DbContext.SaveChangesAsync();
 
+        var dashboardEventPublisher = CreateDashboardEventPublisher();
         var handler = new RecordDeviceStateHandler(
             sqlDatabase.DbContext,
             new TestDatabaseExceptionClassifier(),
+            dashboardEventPublisher.Object,
             new FixedTimeProvider(Now));
 
         var command = CreateCommand(
@@ -230,6 +252,11 @@ public sealed class RecordDeviceStateHandlerTests
             await sqlDatabase.DbContext.ProcessedMessages
             .Where(x => x.MessageType == ProcessedMessageTypes.DeviceState)
             .CountAsync());
+        dashboardEventPublisher.Verify(
+            publisher => publisher.PublishValveStateRecordedAsync(
+                It.IsAny<ValveStateRecordedEvent>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     private static async Task<(Device Device, Zone Zone, Valve Valve)>
@@ -246,6 +273,19 @@ public sealed class RecordDeviceStateHandlerTests
         await sqlDatabase.DbContext.SaveChangesAsync();
 
         return (device, zone, valve);
+    }
+
+    private static Mock<IDashboardEventPublisher>
+        CreateDashboardEventPublisher()
+    {
+        var publisher = new Mock<IDashboardEventPublisher>();
+        publisher
+            .Setup(x => x.PublishValveStateRecordedAsync(
+                It.IsAny<ValveStateRecordedEvent>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        return publisher;
     }
 
     private static RecordDeviceStateCommand CreateCommand(

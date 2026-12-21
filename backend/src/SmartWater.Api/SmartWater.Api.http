@@ -12,17 +12,13 @@ Accept: application/json
 Content-Type: application/json
 
 {
-  "hardwareId": "ESP32-002",
+  "hardwareId": "ESP32-001",
   "name": "Smart Water Controller",
   "firmwareVersion": "1.0.0",
   "zones": [
     {
       "hardwareZoneId": "zone-1",
       "name": "Garden"
-    },
-    {
-      "hardwareZoneId": "zone-2",
-      "name": "Kitchen"
     }
   ]
 }

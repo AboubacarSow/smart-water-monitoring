@@ -22,7 +22,7 @@ void WiFiConnectionManager::start(
 
     connection.begin(this->ssid, this->password);
 
-    lastAttemptMs = currentTimeMs;
+    retryScheduledAtMs = currentTimeMs;
     state = WiFiConnectionState::Connecting;
     started = true;
 }
@@ -34,25 +34,39 @@ void WiFiConnectionManager::update(
         return;
     }
 
-    if (connection.isConnected()) {
+    const WiFiConnectionState connectionState =
+        connection.getState();
+
+    if (connectionState == WiFiConnectionState::Connected) {
         state = WiFiConnectionState::Connected;
         return;
     }
 
-    if (state == WiFiConnectionState::Connected) {
+    if (connectionState == WiFiConnectionState::Connecting) {
+        state = WiFiConnectionState::Connecting;
+        return;
+    }
+
+    if (connectionState != WiFiConnectionState::Disconnected) {
+        return;
+    }
+
+    if (state != WiFiConnectionState::Disconnected) {
         state = WiFiConnectionState::Disconnected;
+        retryScheduledAtMs = currentTimeMs;
+        return;
     }
 
     if (static_cast<std::uint32_t>(
-            currentTimeMs - lastAttemptMs
+            currentTimeMs - retryScheduledAtMs
         ) < retryIntervalMs) {
         return;
     }
 
     connection.reconnect();
 
-    lastAttemptMs = currentTimeMs;
     state = WiFiConnectionState::Connecting;
+    retryScheduledAtMs = currentTimeMs;
 }
 
 WiFiConnectionState WiFiConnectionManager::getState() const {

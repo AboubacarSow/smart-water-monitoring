@@ -31,6 +31,13 @@ export interface ValveReportedStateDto {
   lastReportedAt: string | null;
 }
 
+export interface ValveStateRecordedEvent {
+  deviceHardwareId: string;
+  zoneHardwareId: string;
+  reportedState: ValveState;
+  reportedAt: string;
+}
+
 export interface DeviceZoneDto {
   hardwareId: string;
   name: string;
