@@ -5,8 +5,7 @@ import ZoneCard from "./ZoneCard";
 
 interface Props {
   device: DashboardDeviceDto;
-  activeSensorLeakZoneIds?: string[];
-  activeAiAnomalyZoneIds?: string[];
+  activeLeakZoneIds?: string[];
   onValveStateChanged?: () => void;
 }
 
@@ -25,8 +24,7 @@ function formatDate(value: string | null): string {
 
 export default function DeviceCard({
   device,
-  activeSensorLeakZoneIds = [],
-  activeAiAnomalyZoneIds = [],
+  activeLeakZoneIds = [],
   onValveStateChanged,
 }: Props) {
   return (
@@ -77,12 +75,7 @@ export default function DeviceCard({
                 key={zone.hardwareId}
                 deviceHardwareId={device.hardwareId}
                 zone={zone}
-                hasActiveSensorLeak={activeSensorLeakZoneIds.includes(
-                  zone.hardwareId,
-                )}
-                hasActiveAiAnomaly={activeAiAnomalyZoneIds.includes(
-                  zone.hardwareId,
-                )}
+                hasActiveLeak={activeLeakZoneIds.includes(zone.hardwareId)}
                 onValveStateChanged={onValveStateChanged}
               />
             ))}
