@@ -502,9 +502,13 @@ def main() -> None:
     all_leak_scores = pinhole_scores + sustained_scores + burst_scores
     p05_leak = percentile(sorted(all_leak_scores), 0.05)
 
-    # Place Medium threshold cleanly between normal 99th percentile and leak 5th percentile
+    # Place Medium threshold cleanly between normal 99th percentile and leak 5th percentile;
+    # High severity marks strong sustained or burst anomalies well above Medium.
     medium_threshold = max(p99_normal + 0.015, (p99_normal + p05_leak) / 2.0)
-    high_threshold = max(medium_threshold + 0.06, percentile(sorted(burst_scores), 0.25))
+    high_threshold = min(
+        percentile(sorted(burst_scores), 0.15),
+        medium_threshold + 0.06,
+    )
 
     tp = sum(1 for s in all_leak_scores if s >= medium_threshold)
     fn = len(all_leak_scores) - tp

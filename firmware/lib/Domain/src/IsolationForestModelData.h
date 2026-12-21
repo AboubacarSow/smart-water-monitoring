@@ -24,7 +24,7 @@ constexpr std::size_t TreeCount = 36;
 constexpr std::size_t NodeCount = 1676;
 constexpr double NormalizationFactorC = 7.47195078;
 constexpr double MediumSeverityThreshold = 0.650356;
-constexpr double HighSeverityThreshold = 0.764914;
+constexpr double HighSeverityThreshold = 0.710356;
 
 constexpr std::uint16_t TreeRoots[TreeCount] = {
     0, 49, 100, 135, 180, 221, 268, 315, 374, 397, 458, 481, 524, 577, 624, 681, 730, 765, 796, 835, 904, 951, 994, 1029, 1070, 1115, 1174, 1217, 1260, 1311, 1380, 1431, 1486, 1519, 1588, 1627
