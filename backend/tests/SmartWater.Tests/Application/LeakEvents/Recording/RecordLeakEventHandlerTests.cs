@@ -1,6 +1,9 @@
 
 using Microsoft.EntityFrameworkCore;
+using SmartWater.Application.Abstractions.Dashboard;
+using SmartWater.Application.Dashboard.Events;
 using SmartWater.Application.LeakEvents.Recording;
+using SmartWater.Application.LeakEvents.Dtos;
 using SmartWater.Application.Models;
 using SmartWater.Domain.Entities;
 using SmartWater.Domain.Enums;
@@ -18,8 +21,10 @@ public sealed class RecordLeakEventHandlerTests
     {
         var sqlDatabase = await SqliteTestDatabase.CreateAsync();
         var (device, zone) = await CreateRegisteredZoneAsync(sqlDatabase);
+        var publisher = new CapturingDashboardEventPublisher(
+            () => sqlDatabase.DbContext.LeakEvents.Any());
 
-        var handler = CreateHandler(sqlDatabase);
+        var handler = CreateHandler(sqlDatabase, publisher);
         var command = CreateCommand();
 
         var result = await handler.Handle(
@@ -47,6 +52,14 @@ public sealed class RecordLeakEventHandlerTests
         Assert.Equal(command.MessageId, processedMessage.MessageId);
         Assert.Equal(device.Id, processedMessage.DeviceId);
         Assert.Equal(zone.Id, processedMessage.ZoneId);
+
+        var publishedEvent = Assert.Single(publisher.LeakEvents);
+        Assert.True(publisher.EventWasPublishedAfterPersistence);
+        Assert.Equal(leakEvent.Id, publishedEvent.Id);
+        Assert.Equal(device.HardwareId, publishedEvent.DeviceHardwareId);
+        Assert.Equal(zone.HardwareZoneId, publishedEvent.ZoneHardwareId);
+        Assert.Equal(LeakEventStatus.Active, publishedEvent.Status);
+        Assert.Equal(Now, publishedEvent.DetectedAt);
     }
 
     [Fact]
@@ -55,7 +68,8 @@ public sealed class RecordLeakEventHandlerTests
         var sqlDatabase = await SqliteTestDatabase.CreateAsync();
         await CreateRegisteredZoneAsync(sqlDatabase);
 
-        var handler = CreateHandler(sqlDatabase);
+        var publisher = new CapturingDashboardEventPublisher();
+        var handler = CreateHandler(sqlDatabase, publisher);
         var command = CreateCommand(messageId: Guid.NewGuid());
 
         var firstResult = await handler.Handle(
@@ -78,6 +92,7 @@ public sealed class RecordLeakEventHandlerTests
             await sqlDatabase.DbContext.ProcessedMessages
                 .Where(x => x.MessageType == ProcessedMessageTypes.LeakEvent)
                 .CountAsync());
+        Assert.Single(publisher.LeakEvents);
     }
 
     [Fact]
@@ -178,12 +193,42 @@ public sealed class RecordLeakEventHandlerTests
     }
 
     private static RecordLeakEventHandler CreateHandler(
-        SqliteTestDatabase sqlDatabase)
+        SqliteTestDatabase sqlDatabase,
+        CapturingDashboardEventPublisher? publisher = null)
     {
         return new RecordLeakEventHandler(
             sqlDatabase.DbContext,
             new TestDatabaseExceptionClassifier(),
-            new FixedTimeProvider(Now));
+            new FixedTimeProvider(Now),
+            publisher ?? new CapturingDashboardEventPublisher());
+    }
+
+    private sealed class CapturingDashboardEventPublisher(
+        Func<bool>? isEventPersisted = null) : IDashboardEventPublisher
+    {
+        public List<LeakEventDto> LeakEvents { get; } = [];
+
+        public bool EventWasPublishedAfterPersistence { get; private set; }
+
+        public Task PublishTelemetryRecordedAsync(
+            TelemetryRecordedEvent notification,
+            CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task PublishLeakEventRecordedAsync(
+            LeakEventDto notification,
+            CancellationToken cancellationToken)
+        {
+            EventWasPublishedAfterPersistence =
+                isEventPersisted?.Invoke() ?? false;
+            LeakEvents.Add(notification);
+            return Task.CompletedTask;
+        }
+
+        public Task PublishValveStateRecordedAsync(
+            ValveStateRecordedEvent notification,
+            CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 
     private static async Task<(Device Device, Zone Zone)>

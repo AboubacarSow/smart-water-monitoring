@@ -209,7 +209,31 @@ bool MqttDeviceReporter::publishLeakDetected(
     const char* source,
     const char* severity
 ) {
+    return publishLeakEvent(
+        zoneId,
+        "LeakDetected",
+        source,
+        severity
+    );
+}
+
+bool MqttDeviceReporter::publishLeakCleared(const char* zoneId) {
+    return publishLeakEvent(
+        zoneId,
+        "LeakCleared",
+        "PhysicalSensor",
+        "Low"
+    );
+}
+
+bool MqttDeviceReporter::publishLeakEvent(
+    const char* zoneId,
+    const char* eventType,
+    const char* source,
+    const char* severity
+) {
     if (zoneId == nullptr || zoneId[0] == '\0' ||
+        !isOneOf(eventType, "LeakDetected", "LeakCleared") ||
         !isOneOf(
             source,
             "PhysicalSensor",
@@ -231,7 +255,7 @@ bool MqttDeviceReporter::publishLeakDetected(
     }
 
     message["zoneId"] = zoneId;
-    message["eventType"] = "LeakDetected";
+    message["eventType"] = eventType;
     message["source"] = source;
     message["severity"] = severity;
 

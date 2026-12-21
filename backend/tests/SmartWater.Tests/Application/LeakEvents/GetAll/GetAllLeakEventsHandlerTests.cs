@@ -62,4 +62,47 @@ public sealed class GetAllLeakEventsHandlerTests
         Assert.Equal(firstDevice.HardwareId, leakEvent.DeviceHardwareId);
         Assert.Equal(firstZone.HardwareZoneId, leakEvent.ZoneHardwareId);
     }
+
+    [Fact]
+    public async Task Handle_WithoutStatusFilter_ReturnsHistoricalEventsNewestFirst()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var device = Device.Register("device-1", "First", Start);
+        var zone = Zone.Register(device.Id, "zone-1", "Garden", Start);
+        var active = LeakEvent.Detect(
+            device.Id,
+            zone.Id,
+            LeakDetectionSource.PhysicalSensor,
+            LeakSeverity.High,
+            Start.AddMinutes(1));
+        var resolved = LeakEvent.Detect(
+            device.Id,
+            zone.Id,
+            LeakDetectionSource.RuleBased,
+            LeakSeverity.Low,
+            Start.AddMinutes(2));
+        resolved.Resolve(Start.AddMinutes(3));
+
+        database.DbContext.Devices.Add(device);
+        database.DbContext.Zones.Add(zone);
+        database.DbContext.LeakEvents.AddRange(active, resolved);
+        await database.DbContext.SaveChangesAsync();
+
+        var result = await new GetAllLeakEventsHandler(database.DbContext)
+            .Handle(
+                new GetAllLeakEventsQuery(
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    100),
+                CancellationToken.None);
+
+        Assert.Equal(
+            [resolved.Id, active.Id],
+            result.Select(x => x.Id).ToArray());
+        Assert.Equal(LeakEventStatus.Resolved, result[0].Status);
+        Assert.Equal(LeakEventStatus.Active, result[1].Status);
+    }
 }

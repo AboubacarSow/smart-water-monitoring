@@ -1,4 +1,6 @@
 using ConduitR;
+using SmartWater.Application.Abstractions.Dashboard;
+using SmartWater.Application.LeakEvents.Dtos;
 using SmartWater.Application.Models;
 using SmartWater.Domain.Enums;
 
@@ -59,15 +61,18 @@ public sealed class RecordLeakEventHandler
     private readonly IApplicationDbContext _dbContext;
     private readonly IDatabaseExceptionClassifier _exceptionClassifier;
     private readonly TimeProvider _timeProvider;
+    private readonly IDashboardEventPublisher _dashboardEventPublisher;
 
     public RecordLeakEventHandler(
         IApplicationDbContext dbContext,
         IDatabaseExceptionClassifier exceptionClassifier,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IDashboardEventPublisher dashboardEventPublisher)
     {
         _dbContext = dbContext;
         _exceptionClassifier = exceptionClassifier;
         _timeProvider = timeProvider;
+        _dashboardEventPublisher = dashboardEventPublisher;
     }
 
     public async ValueTask<RecordLeakEventResult> Handle(
@@ -139,6 +144,19 @@ public sealed class RecordLeakEventHandler
             return new RecordLeakEventResult(
                 LeakEventRecordingStatus.Duplicate);
         }
+
+        await _dashboardEventPublisher.PublishLeakEventRecordedAsync(
+            new LeakEventDto(
+                leakEvent.Id,
+                device.HardwareId,
+                zone.HardwareZoneId,
+                leakEvent.DetectionSource,
+                leakEvent.Severity,
+                leakEvent.Status,
+                leakEvent.DetectedAt,
+                leakEvent.AcknowledgedAt,
+                leakEvent.ResolvedAt),
+            cancellationToken);
 
         return new RecordLeakEventResult(
             LeakEventRecordingStatus.Recorded);

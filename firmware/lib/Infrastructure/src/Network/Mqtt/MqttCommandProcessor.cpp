@@ -215,10 +215,6 @@ void MqttCommandProcessor::handleMessage(
             targetState,
             millis()
         );
-    if (result.hasReportedState) {
-        deviceReporter.publishValveState(zoneId, result.reportedState);
-    }
-
     deviceReporter.publishCommandAcknowledgment(
         commandId,
         result.succeeded ? "Executed" : "Failed",

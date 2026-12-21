@@ -59,7 +59,6 @@ void test_commands_for_unavailable_zone_are_rejected() {
         handler.handle("device-1", "zone-2", "Closed");
 
     TEST_ASSERT_FALSE(result.succeeded);
-    TEST_ASSERT_FALSE(result.hasReportedState);
     TEST_ASSERT_EQUAL(0, valve1.closeCalls);
 }
 

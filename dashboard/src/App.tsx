@@ -15,13 +15,22 @@ function App() {
     dashboard,
     loading,
     error,
+    leakEventsLoading,
+    leakEventsError,
     refresh,
     updateTelemetry,
+    updateLeakEvent,
+    updateValveState,
   } = useDashboard();
 
-  const { connectionStatus } = useDashboardConnection(updateTelemetry, () => {
-    void refresh();
-  });
+  const { connectionStatus } = useDashboardConnection(
+    updateTelemetry,
+    updateLeakEvent,
+    updateValveState,
+    () => {
+      void refresh();
+    },
+  );
 
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [registrationNotice, setRegistrationNotice] = useState<string | null>(
@@ -120,63 +129,80 @@ function App() {
           </div>
         </section>
 
-        <DashboardStats dashboard={dashboard} />
+        <div className="dashboard-layout">
+          <div className="dashboard-primary">
+            <DashboardStats dashboard={dashboard} />
 
-        <section className="devices-section">
-          <div className="section-heading main-section-heading">
-            <div>
-              <h2>Devices</h2>
-              <p>Registered monitoring devices and their zones</p>
-            </div>
+            <section className="devices-section">
+              <div className="section-heading main-section-heading">
+                <div>
+                  <h2>Devices</h2>
+                  <p>Registered monitoring devices and their zones</p>
+                </div>
 
-            <div className="devices-heading-actions">
-              <span className="section-count">
-                {dashboard.devices.length}{" "}
-                {dashboard.devices.length === 1 ? "device" : "devices"}
-              </span>
-              <button
-                type="button"
-                className="primary-action-button"
-                onClick={() => setRegisterModalOpen(true)}
-              >
-                <Plus size={15} strokeWidth={2.2} />
-                <span>Register device</span>
-              </button>
-            </div>
+                <div className="devices-heading-actions">
+                  <span className="section-count">
+                    {dashboard.devices.length}{" "}
+                    {dashboard.devices.length === 1 ? "device" : "devices"}
+                  </span>
+                  <button
+                    type="button"
+                    className="primary-action-button"
+                    onClick={() => setRegisterModalOpen(true)}
+                  >
+                    <Plus size={15} strokeWidth={2.2} />
+                    <span>Register device</span>
+                  </button>
+                </div>
+              </div>
+
+              {dashboard.devices.length === 0 ? (
+                <div className="empty-state">
+                  <h3>No devices registered</h3>
+                  <p>
+                    Register an ESP32 controller to start monitoring water flow.
+                  </p>
+                  <button
+                    type="button"
+                    className="primary-action-button"
+                    onClick={() => setRegisterModalOpen(true)}
+                  >
+                    <Plus size={15} strokeWidth={2.2} />
+                    <span>Register your first device</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="devices-list">
+                  {dashboard.devices.map((device) => (
+                    <DeviceCard
+                      key={device.hardwareId}
+                      device={device}
+                      activeLeakZoneIds={activeLeaks
+                        .filter(
+                          (event) =>
+                            event.deviceHardwareId === device.hardwareId,
+                        )
+                        .map((event) => event.zoneHardwareId)}
+                      onValveStateChanged={() => void refresh()}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
 
-          {dashboard.devices.length === 0 ? (
-            <div className="empty-state">
-              <h3>No devices registered</h3>
-              <p>Register an ESP32 controller to start monitoring water flow.</p>
-              <button
-                type="button"
-                className="primary-action-button"
-                onClick={() => setRegisterModalOpen(true)}
-              >
-                <Plus size={15} strokeWidth={2.2} />
-                <span>Register your first device</span>
-              </button>
-            </div>
-          ) : (
-            <div className="devices-list">
-              {dashboard.devices.map((device) => (
-                <DeviceCard
-                  key={device.hardwareId}
-                  device={device}
-                  activeLeakZoneIds={activeLeaks
-                    .filter(
-                      (event) => event.deviceHardwareId === device.hardwareId,
-                    )
-                    .map((event) => event.zoneHardwareId)}
-                  onValveStateChanged={() => void refresh()}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        <LeakEventsPanel events={dashboard.leakEvents} />
+          <aside
+            className="dashboard-sidebar"
+            aria-label="Dashboard sidebar"
+          >
+            <LeakEventsPanel
+              events={dashboard.leakEvents}
+              loading={leakEventsLoading}
+              error={leakEventsError}
+              onRetry={() => void refresh()}
+            />
+          </aside>
+        </div>
       </main>
 
       <footer className="dashboard-footer">

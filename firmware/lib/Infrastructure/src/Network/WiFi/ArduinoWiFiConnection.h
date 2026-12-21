@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include "Network/IWiFiConnection.h"
 
 class ArduinoWiFiConnection final : public IWiFiConnection {
@@ -11,5 +13,13 @@ public:
 
     bool isConnected() const override;
 
+    WiFiConnectionState getState() const override;
+
     void reconnect() override;
+
+private:
+    std::atomic<WiFiConnectionState> state{
+        WiFiConnectionState::NotStarted
+    };
+    bool eventHandlerRegistered = false;
 };

@@ -55,6 +55,12 @@ public class Device
         Name = ValidateRequiredString(name, nameof(name));
     }
 
+    public void UpdateFirmwareVersion(string? firmwareVersion)
+    {
+        if (!string.IsNullOrWhiteSpace(firmwareVersion))
+            FirmwareVersion = firmwareVersion.Trim();
+    }
+
     public void MarkSeen(
         DateTimeOffset seenAt,
         string? firmwareVersion = null)
@@ -66,9 +72,7 @@ public class Device
                 "The last-availability-reported timestamp cannot move backwards.");
         }
 
-        if (!string.IsNullOrWhiteSpace(firmwareVersion))
-            FirmwareVersion = firmwareVersion.Trim();
-     
+        UpdateFirmwareVersion(firmwareVersion);
 
         LastSeenAt = seenAt;
         LastAvailabilityReportedAt = seenAt;

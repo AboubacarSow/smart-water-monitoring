@@ -7,8 +7,6 @@
 struct ValveCommandResult {
     bool succeeded;
     const char* reason;
-    ValveState reportedState;
-    bool hasReportedState;
 };
 
 class ValveCommandHandler {

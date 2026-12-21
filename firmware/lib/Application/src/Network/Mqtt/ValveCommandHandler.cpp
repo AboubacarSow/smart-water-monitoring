@@ -22,23 +22,19 @@ ValveCommandResult ValveCommandHandler::handle(
         std::strcmp(requestedDeviceId, deviceId) != 0) {
         return {
             false,
-            "Device ID does not match",
-            ValveState::Closed,
-            false
+            "Device ID does not match"
         };
     }
 
     if (zoneHardwareId == nullptr || targetState == nullptr) {
         return {
             false,
-            "Command is missing a zone or target state",
-            ValveState::Closed,
-            false
+            "Command is missing a zone or target state"
         };
     }
 
     if (std::strcmp(zoneHardwareId, zone1HardwareId) != 0) {
-        return {false, "Unknown zone", ValveState::Closed, false};
+        return {false, "Unknown zone"};
     }
     ZoneController* controller = &zone1Controller;
 
@@ -49,9 +45,7 @@ ValveCommandResult ValveCommandHandler::handle(
             result == OpenRequestResult::Opened,
             result == OpenRequestResult::Opened
                 ? nullptr
-                : "Valve open request was rejected or failed",
-            controller->getValveState(),
-            true
+                : "Valve open request was rejected or failed"
         };
     }
 
@@ -62,16 +56,12 @@ ValveCommandResult ValveCommandHandler::handle(
             result == CloseRequestResult::Closed,
             result == CloseRequestResult::Closed
                 ? nullptr
-                : "Valve close request failed",
-            controller->getValveState(),
-            true
+                : "Valve close request failed"
         };
     }
 
     return {
         false,
-        "Unsupported target state",
-        controller->getValveState(),
-        true
+        "Unsupported target state"
     };
 }

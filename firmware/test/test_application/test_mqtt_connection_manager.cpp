@@ -39,6 +39,12 @@ public:
         return connected;
     }
 
+    WiFiConnectionState getState() const override {
+        return connected
+            ? WiFiConnectionState::Connected
+            : WiFiConnectionState::NotStarted;
+    }
+
     void reconnect() override {}
 };
 
