@@ -479,30 +479,16 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 25%, transparent);
 }
 
-.zone-card.has-ai-anomaly {
-  border-color: color-mix(in srgb, var(--ai) 55%, var(--border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ai) 22%, transparent);
-}
-
-.zone-leak-badge,
-.zone-ai-badge {
+.zone-leak-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.zone-leak-badge {
   background: var(--danger-soft);
   color: var(--danger);
-}
-
-.zone-ai-badge {
-  background: var(--ai-soft);
-  color: var(--ai);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .zone-header {
@@ -1302,13 +1288,6 @@
   margin-bottom: 14px;
 }
 
-.leak-select-group {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
 .leak-severity-filter {
   display: inline-flex;
   align-items: center;
@@ -1330,34 +1309,13 @@
 }
 
 .leak-source-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
+  padding: 3px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-subtle);
   color: var(--muted);
   font-size: 11px;
-  font-weight: 600;
-}
-
-.leak-source-tag.sensor {
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-.leak-source-tag.ai {
-  border-color: color-mix(in srgb, var(--ai) 35%, transparent);
-  background: var(--ai-soft);
-  color: var(--ai);
-}
-
-.leak-source-tag.rule {
-  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
-  background: var(--warning-soft);
-  color: var(--warning);
+  font-weight: 500;
 }
 
 .leak-list {
@@ -1464,21 +1422,6 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 14px;
-}
-
-.leak-alert-banner.advisory {
-  border-color: color-mix(in srgb, var(--ai) 50%, var(--border));
-  border-left-color: var(--ai);
-  background: var(--ai-soft);
-  color: var(--ai);
-}
-
-.leak-alert-banner.advisory .leak-alert-icon {
-  background: color-mix(in srgb, var(--ai) 16%, transparent);
-}
-
-.leak-alert-banner.advisory .leak-alert-action {
-  background: var(--ai);
 }
 
 .leak-alert-content {

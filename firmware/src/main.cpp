@@ -6,10 +6,7 @@
 #include "config/NetworkConfig.h"
 
 #include "Zone.h"
-#include "FlowAnomalyMonitor.h"
-#include "FlowFeatureWindow.h"
 #include "FlowMeasurement.h"
-#include "IsolationForestModel.h"
 #include "LeakDebounceFilter.h"
 #include "LeakMonitor.h"
 #include "SafetyManager.h"
@@ -33,17 +30,6 @@ ArduinoGpio gpio;
 FlowPulseCounter zone1FlowPulseCounter(gpio);
 FlowMeasurement zone1FlowMeasurement(
     HardwareConfig::FlowSensorPulsesPerLiter
-);
-FlowFeatureWindow zone1FlowFeatureWindow;
-IsolationForestModel zone1IsolationForestModel;
-FlowAnomalyMonitor zone1FlowAnomalyMonitor(
-    zone1FlowFeatureWindow,
-    zone1IsolationForestModel,
-    {
-        HardwareConfig::AiEvaluationIntervalSamples,
-        HardwareConfig::AiConsecutiveAnomaliesRequired,
-        HardwareConfig::AiAlertCooldownMs
-    }
 );
 
 GpioLeakSensor zone1LeakSensor(
@@ -69,11 +55,6 @@ std::uint32_t lastZone1LeakReportAttemptMs = 0;
 bool pendingZone1LeakClearReport = false;
 bool zone1LeakClearReportAttempted = false;
 std::uint32_t lastZone1LeakClearReportAttemptMs = 0;
-
-bool pendingZone1AiAnomalyReport = false;
-bool zone1AiAnomalyReportAttempted = false;
-std::uint32_t lastZone1AiAnomalyReportAttemptMs = 0;
-AnomalySeverity pendingZone1AiSeverity = AnomalySeverity::Medium;
 
 bool pendingZone1ValveStateReport = true;
 bool zone1ValveStateReportAttempted = false;
@@ -214,17 +195,6 @@ void queueSafetyReportIfChanged() {
     zone1ValveStateReportAttempted = false;
 }
 
-const char* anomalySeverityToString(AnomalySeverity severity) {
-    switch (severity) {
-        case AnomalySeverity::High:
-            return "High";
-        case AnomalySeverity::Medium:
-        case AnomalySeverity::None:
-        default:
-            return "Medium";
-    }
-}
-
 void queueValveStateReportIfChanged(ValveState previousState) {
     if (zone1.getValveState() != previousState) {
         pendingZone1ValveStateReport = true;
@@ -275,6 +245,7 @@ void handleSerialValveTestCommands(std::uint32_t currentTimeMs) {
 
     queueValveStateReportIfChanged(previousValveState);
 }
+
 void setup() {
     Serial.begin(115200);
 
@@ -444,29 +415,6 @@ void loop() {
                 zone1FlowMeasurement.getFlowRateLitersPerMinute(),
                 zone1FlowMeasurement.getTotalVolumeLiters()
             );
-
-            // Run on-device Isolation Forest anomaly detection (advisory only;
-            // does not intervene with valve state or safety lockout).
-            const FlowAnomalyUpdate anomalyUpdate =
-                zone1FlowAnomalyMonitor.observeFlow(
-                    zone1FlowMeasurement.getFlowRateLitersPerMinute(),
-                    currentTimeMs
-                );
-
-            if (anomalyUpdate.anomalyDetected) {
-                const char* severityText =
-                    anomalySeverityToString(anomalyUpdate.severity);
-                Serial.printf(
-                    "[AI] Flow anomaly detected on Zone 1 (score=%.3f, severity=%s). "
-                    "Advisory only; valve state unchanged.\n",
-                    anomalyUpdate.score,
-                    severityText
-                );
-
-                pendingZone1AiAnomalyReport = true;
-                zone1AiAnomalyReportAttempted = false;
-                pendingZone1AiSeverity = anomalyUpdate.severity;
-            }
         }
 
         lastFlowMeasurementMs = currentTimeMs;
@@ -501,7 +449,6 @@ void loop() {
         availabilityAttempted = false;
         zone1LeakReportAttempted = false;
         zone1LeakClearReportAttempted = false;
-        zone1AiAnomalyReportAttempted = false;
         zone1ValveStateReportAttempted = false;
         pendingZone1ValveStateReport = true;
     } else if (
@@ -566,31 +513,6 @@ void loop() {
             Serial.println("[MQTT] Failed to queue Zone 1 leak-clear event.");
             zone1LeakClearReportAttempted = true;
             lastZone1LeakClearReportAttemptMs = currentTimeMs;
-        }
-    }
-
-    if (
-        mqttIsOnline &&
-        pendingZone1AiAnomalyReport &&
-        (!zone1AiAnomalyReportAttempted ||
-         static_cast<std::uint32_t>(
-             currentTimeMs - lastZone1AiAnomalyReportAttemptMs
-         ) >= HardwareConfig::LeakReportRetryIntervalMs)
-    ) {
-        const bool published = mqttDeviceReporter.publishLeakDetected(
-            HardwareConfig::Zone1HardwareId,
-            "AnomalyDetection",
-            anomalySeverityToString(pendingZone1AiSeverity)
-        );
-
-        if (published) {
-            Serial.println("[MQTT] Zone 1 AI anomaly event queued.");
-            pendingZone1AiAnomalyReport = false;
-            zone1AiAnomalyReportAttempted = false;
-        } else {
-            Serial.println("[MQTT] Failed to queue Zone 1 AI anomaly event.");
-            zone1AiAnomalyReportAttempted = true;
-            lastZone1AiAnomalyReportAttemptMs = currentTimeMs;
         }
     }
 
