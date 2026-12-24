@@ -19,6 +19,10 @@ constexpr bool LeakSensorActiveLow = true;
 constexpr double FlowSensorPulsesPerLiter = 450.0;
 constexpr std::uint32_t FlowMeasurementIntervalMs = 1000;
 constexpr std::uint32_t TelemetryPublishIntervalMs = 5000;
+
+constexpr std::uint32_t HeartbeatIntervalMs = 15000;
+constexpr std::uint32_t HeartbeatRetryIntervalMs = 5000;
+
 constexpr std::uint32_t FlowValveVerificationWindowMs = 5000;
 constexpr std::uint16_t FlowValveVerificationMinimumPulses = 5;
 constexpr std::uint8_t FlowValveVerificationNoFlowSamples = 2;

@@ -42,7 +42,8 @@ public sealed class GetAllByDeviceHandler
                     command.AcknowledgedAt,
                     command.ExecutedAt,
                     command.FailedAt,
-                    command.FailureReason))
+                    command.FailureReason,
+                    command.Type))
             .Take(ReadQueryLimit.Normalize(request.Limit))
             .ToListAsync(cancellationToken);
     }

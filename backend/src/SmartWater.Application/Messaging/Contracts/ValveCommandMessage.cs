@@ -7,4 +7,5 @@ public sealed record ValveCommandMessage(
     DateTimeOffset IssuedAt,
     DateTimeOffset ExpiresAt,
     string ZoneId,
-    string TargetState);
+    string TargetState,
+    string? CommandType = null);

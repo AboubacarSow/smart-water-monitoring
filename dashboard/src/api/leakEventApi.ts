@@ -10,4 +10,14 @@ export const leakEventApi = {
     );
     return response.data;
   },
+
+  async updateAiAlert(
+    id: string,
+    action: "acknowledge" | "resolve",
+  ): Promise<LeakEventDto> {
+    const response = await apiClient.post<LeakEventDto>(
+      `/api/leak-events/${encodeURIComponent(id)}/${action}`,
+    );
+    return response.data;
+  },
 };

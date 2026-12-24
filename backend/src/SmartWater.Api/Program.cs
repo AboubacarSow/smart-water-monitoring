@@ -57,6 +57,14 @@ builder.Services.AddHostedService<MqttBackgroundService>();
 builder.Services.AddHostedService<OutboxBackgroundService>();
 builder.Services.AddHostedService<ValveCommandExpirationBackgroundWorker>();
 
+builder.Services.AddOptions<DeviceHeartbeatOptions>()
+    .Bind(builder.Configuration.GetSection(DeviceHeartbeatOptions.SectionName))
+    .Validate(
+        x => x.OfflineAfterSeconds > 0 && x.CheckIntervalSeconds > 0,
+        "DeviceHeartbeat intervals must be greater than zero.")
+    .ValidateOnStart();
+builder.Services.AddHostedService<DeviceHeartbeatMonitor>();
+
 builder.Services.AddSingleton<
     IOutboxMessagePublisher,
     MqttOutboxMessagePublisher>();
@@ -74,8 +82,6 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-app.Logger.LogInformation("Cors env value: {CorsEnvValue}", corsEnvValue);
-app.Logger.LogInformation("Allowed origins for CORS: {AllowedOrigins}", string.Join(", ", allowedOrigins));
 
 app.UseInfrastructure();
 // Configure the HTTP request pipeline.

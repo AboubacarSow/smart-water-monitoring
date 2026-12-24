@@ -26,9 +26,17 @@ export interface TelemetryDto {
   measuredAt: string;
 }
 
+export interface ZoneSafety {
+  zoneState: "Normal" | "LeakDetected" | "Closing" | "Lockout" | "SafeClosed";
+  leakStatus: "Unknown" | "Dry" | "Wet" | "Fault";
+  actuatorStatus: "Unknown" | "Healthy" | "Fault";
+  recoveryPending: boolean;
+}
+
 export interface ValveReportedStateDto {
   reportedState: ValveState;
   lastReportedAt: string | null;
+  safety?: ZoneSafety | null;
 }
 
 export interface ValveStateRecordedEvent {
@@ -36,6 +44,13 @@ export interface ValveStateRecordedEvent {
   zoneHardwareId: string;
   reportedState: ValveState;
   reportedAt: string;
+  safety?: ZoneSafety | null;
+}
+
+export interface DeviceStatusRecordedEvent {
+  deviceHardwareId: string;
+  status: DeviceStatus;
+  lastSeenAt: string | null;
 }
 
 export interface DeviceZoneDto {

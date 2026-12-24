@@ -114,12 +114,32 @@ public sealed class RecordLeakEventHandler
                 LeakEventRecordingStatus.ZoneNotRegistered);
         }
 
-        var leakEvent = LeakEvent.Detect(
-            device.Id,
-            zone.Id,
-            request.DetectionSource,
-            request.Severity,
-            request.DetectedAt);
+        // The device repeats an AI alert while the anomaly lasts, so keep one
+        // open alert per zone instead of adding a row for every repeat.
+        var leakEvent = request.DetectionSource ==
+                LeakDetectionSource.AnomalyDetection
+            ? await _dbContext.LeakEvents
+                .Where(x => x.ZoneId == zone.Id &&
+                            x.DetectionSource == request.DetectionSource &&
+                            x.Status != LeakEventStatus.Resolved)
+                .OrderByDescending(x => x.DetectedAt)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        if (leakEvent is not null)
+        {
+            leakEvent.RaiseSeverity(request.Severity);
+        }
+        else
+        {
+            leakEvent = LeakEvent.Detect(
+                device.Id,
+                zone.Id,
+                request.DetectionSource,
+                request.Severity,
+                request.DetectedAt);
+            _dbContext.LeakEvents.Add(leakEvent);
+        }
 
       
         var processedMessage = ProcessedMessage.Create(
@@ -129,7 +149,6 @@ public sealed class RecordLeakEventHandler
             ProcessedMessageTypes.LeakEvent,
             _timeProvider.GetUtcNow());
 
-        _dbContext.LeakEvents.Add(leakEvent);
         _dbContext.ProcessedMessages.Add(processedMessage);
 
         try

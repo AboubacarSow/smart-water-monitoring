@@ -206,6 +206,10 @@ public sealed class RecordLeakEventHandlerTests
     private sealed class CapturingDashboardEventPublisher(
         Func<bool>? isEventPersisted = null) : IDashboardEventPublisher
     {
+        public Task PublishDeviceStatusRecordedAsync(
+            SmartWater.Application.Dashboard.Events.DeviceStatusRecordedEvent notification,
+            CancellationToken cancellationToken) => Task.CompletedTask;
+
         public List<LeakEventDto> LeakEvents { get; } = [];
 
         public bool EventWasPublishedAfterPersistence { get; private set; }

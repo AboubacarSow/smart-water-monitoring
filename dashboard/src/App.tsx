@@ -21,12 +21,14 @@ function App() {
     updateTelemetry,
     updateLeakEvent,
     updateValveState,
+    updateDeviceStatus,
   } = useDashboard();
 
   const { connectionStatus } = useDashboardConnection(
     updateTelemetry,
     updateLeakEvent,
     updateValveState,
+    updateDeviceStatus,
     () => {
       void refresh();
     },
@@ -245,6 +247,7 @@ function App() {
               loading={leakEventsLoading}
               error={leakEventsError}
               onRetry={() => void refresh()}
+              onEventUpdated={updateLeakEvent}
             />
           </aside>
         </div>

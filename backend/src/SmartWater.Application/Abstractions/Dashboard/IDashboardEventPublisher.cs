@@ -17,4 +17,8 @@ public interface IDashboardEventPublisher
     Task PublishValveStateRecordedAsync(
         ValveStateRecordedEvent notification,
         CancellationToken cancellationToken);
+
+    Task PublishDeviceStatusRecordedAsync(
+        DeviceStatusRecordedEvent notification,
+        CancellationToken cancellationToken);
 }

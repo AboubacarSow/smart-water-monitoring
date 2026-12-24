@@ -1,5 +1,6 @@
 using SmartWater.Application.Telemetry.Dtos;
 using SmartWater.Domain.Enums;
+using SmartWater.Domain.Models;
 
 namespace SmartWater.Application.Devices.Dtos;
 
@@ -14,7 +15,8 @@ public sealed record DeviceListItemDto(
 
 public sealed record ValveReportedStateDto(
     ValveState ReportedState,
-    DateTimeOffset? LastReportedAt);
+    DateTimeOffset? LastReportedAt,
+    ZoneSafety? Safety = null);
 
 public sealed record DeviceZoneDto(
     string HardwareId,

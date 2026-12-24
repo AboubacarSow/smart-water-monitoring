@@ -1651,3 +1651,8 @@
     align-items: flex-start;
   }
 }
+.leak-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}

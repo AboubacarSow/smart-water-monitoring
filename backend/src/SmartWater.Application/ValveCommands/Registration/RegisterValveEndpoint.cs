@@ -35,7 +35,49 @@ public sealed class RegisterValveEndpoint : ICarterModule
                     command,
                     cancellationToken);
 
-                return result.Status switch
+                return ToHttpResult(result);
+            })
+            .WithName("CreateValveCommand")
+            .WithTags("Valve Commands")
+            .Produces<RegisterValveCommandResult>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
+
+        MapSafetyCommand(app, "lockout-reset", ValveCommandType.ResetLockout);
+        MapSafetyCommand(
+            app, "actuator-recovery", ValveCommandType.RecoverActuator);
+    }
+
+    private static void MapSafetyCommand(
+        IEndpointRouteBuilder app,
+        string path,
+        ValveCommandType type) =>
+        app.MapPost(
+            $"/api/devices/{{deviceHardwareId}}/zones/{{zoneHardwareId}}/{path}",
+            async (
+                string deviceHardwareId,
+                string zoneHardwareId,
+                IMediator mediator,
+                TimeProvider timeProvider,
+                CancellationToken cancellationToken) =>
+                // Neither command ever opens the valve.
+                ToHttpResult(await mediator.Send(
+                    new RegisterValveCommandCommand(
+                        deviceHardwareId,
+                        zoneHardwareId,
+                        ValveState.Closed,
+                        timeProvider.GetUtcNow().AddMinutes(1),
+                        type),
+                    cancellationToken)))
+            .WithName($"Create{type}Command")
+            .WithTags("Valve Commands")
+            .Produces<RegisterValveCommandResult>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
+
+    private static IResult ToHttpResult(RegisterValveCommandResult result) =>
+                result.Status switch
                 {
                     RegisterValveCommandStatus.Registered =>
                         Results.Created(
@@ -74,12 +116,4 @@ public sealed class RegisterValveEndpoint : ICarterModule
 
                     _ => Results.BadRequest()
                 };
-            })
-            .WithName("CreateValveCommand")
-            .WithTags("Valve Commands")
-            .Produces<RegisterValveCommandResult>(StatusCodes.Status201Created)
-            .Produces(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status404NotFound)
-            .Produces(StatusCodes.Status409Conflict);
-    }
 }

@@ -30,6 +30,18 @@ import type { ValveCommandRequest, RegisterValveCommandResult, ValveCommandDto }
         return response.data;
     },
 
+    async registerSafetyCommand(
+        deviceHardwareId: string,
+        zoneHardwareId: string,
+        type: "ResetLockout" | "RecoverActuator",
+    ): Promise<RegisterValveCommandResult> {
+        const path = type === "ResetLockout" ? "lockout-reset" : "actuator-recovery";
+        const response = await apiClient.post<RegisterValveCommandResult>(
+            `/api/devices/${encodeURIComponent(deviceHardwareId)}/zones/${encodeURIComponent(zoneHardwareId)}/${path}`,
+        );
+        return response.data;
+    },
+
     async getAllByDeviceZone(deviceHardwareId: string , 
         zoneHardwaredId: string,
         limit : number)

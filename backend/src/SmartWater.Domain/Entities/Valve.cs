@@ -1,4 +1,5 @@
 using SmartWater.Domain.Enums;
+using SmartWater.Domain.Models;
 
 namespace SmartWater.Domain.Entities;
 
@@ -13,6 +14,15 @@ public sealed class Valve
     public DateTimeOffset? LastReportedAt { get; private set; }
 
     public DateTimeOffset? LastStateChangedAt { get; private set; }
+
+    // Null when the firmware does not report safety details.
+    public string? ZoneState { get; private set; }
+
+    public string? LeakStatus { get; private set; }
+
+    public string? ActuatorStatus { get; private set; }
+
+    public bool RecoveryPending { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -42,7 +52,8 @@ public sealed class Valve
 
     public void ReportState(
         ValveState state,
-        DateTimeOffset reportedAt)
+        DateTimeOffset reportedAt,
+        ZoneSafety? safety = null)
     {
         if (state == ValveState.Unknown)
             throw new ArgumentException(
@@ -58,6 +69,10 @@ public sealed class Valve
 
         ReportedState = state;
         LastReportedAt = reportedAt;
+        ZoneState = safety?.ZoneState;
+        LeakStatus = safety?.LeakStatus;
+        ActuatorStatus = safety?.ActuatorStatus;
+        RecoveryPending = safety?.RecoveryPending ?? false;
     }
 }
 

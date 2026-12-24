@@ -4,6 +4,7 @@ import { dashboardApi } from "../api/dashboardApi";
 import { leakEventApi } from "../api/leakEventApi";
 import type {
   DashboardDto,
+  DeviceStatusRecordedEvent,
   ValveStateRecordedEvent,
 } from "../types/dashboard";
 import type { LeakEventDto } from "../types/dashboard";
@@ -20,6 +21,7 @@ interface UseDashboardResult {
   updateTelemetry: (event: TelemetryRecordedEvent) => void;
   updateLeakEvent: (event: LeakEventDto) => void;
   updateValveState: (event: ValveStateRecordedEvent) => void;
+  updateDeviceStatus: (event: DeviceStatusRecordedEvent) => void;
 }
 
 const MAX_LIVE_MEASUREMENTS = 30;
@@ -58,11 +60,30 @@ function applyValveStateEvent(
             valve: {
               reportedState: event.reportedState,
               lastReportedAt: event.reportedAt,
+              safety: event.safety ?? null,
             },
           };
         }),
       };
     }),
+  };
+}
+
+function applyDeviceStatusEvent(
+  dashboard: DashboardDto,
+  event: DeviceStatusRecordedEvent,
+): DashboardDto {
+  return {
+    ...dashboard,
+    devices: dashboard.devices.map((device) =>
+      device.hardwareId === event.deviceHardwareId
+        ? {
+            ...device,
+            status: event.status,
+            lastSeenAt: event.lastSeenAt ?? device.lastSeenAt,
+          }
+        : device,
+    ),
   };
 }
 
@@ -76,6 +97,11 @@ export function useDashboard(): UseDashboardResult {
   const pendingLeakEventsRef = useRef(new Map<string, LeakEventDto>());
   const pendingValveStatesRef = useRef(
     new Map<string, ValveStateRecordedEvent>(),
+  );
+  // Status events received while a refresh is in flight: they are newer than
+  // the snapshot being loaded, so they are applied on top of it.
+  const statusEventsDuringRefreshRef = useRef(
+    new Map<string, DeviceStatusRecordedEvent>(),
   );
   const mountedRef = useRef(false);
   const refreshSequenceRef = useRef(0);
@@ -92,6 +118,7 @@ export function useDashboard(): UseDashboardResult {
     setLeakEventsError(null);
 
     const requestId = ++refreshSequenceRef.current;
+    statusEventsDuringRefreshRef.current.clear();
     const [dashboardResult, leakEventsResult] = await Promise.allSettled([
       dashboardApi.getDashboard(),
       leakEventApi.getAll(),
@@ -109,9 +136,12 @@ export function useDashboard(): UseDashboardResult {
 
     if (dashboardResult.status === "fulfilled") {
       const currentEvents = dashboardRef.current?.leakEvents ?? [];
+      const dashboardWithLatestDeviceStatuses = [
+        ...statusEventsDuringRefreshRef.current.values(),
+      ].reduce(applyDeviceStatusEvent, dashboardResult.value);
       const dashboardWithLatestValveStates = [
         ...pendingValveStatesRef.current.values(),
-      ].reduce(applyValveStateEvent, dashboardResult.value);
+      ].reduce(applyValveStateEvent, dashboardWithLatestDeviceStatuses);
 
       commitDashboard({
         ...dashboardWithLatestValveStates,
@@ -271,6 +301,16 @@ export function useDashboard(): UseDashboardResult {
     [commitDashboard],
   );
 
+  const updateDeviceStatus = useCallback(
+    (event: DeviceStatusRecordedEvent) => {
+      statusEventsDuringRefreshRef.current.set(event.deviceHardwareId, event);
+
+      const current = dashboardRef.current;
+      if (current) commitDashboard(applyDeviceStatusEvent(current, event));
+    },
+    [commitDashboard],
+  );
+
   useEffect(() => {
     mountedRef.current = true;
     const initialLoadTimer = window.setTimeout(() => {
@@ -293,5 +333,6 @@ export function useDashboard(): UseDashboardResult {
     updateTelemetry,
     updateLeakEvent,
     updateValveState,
+    updateDeviceStatus,
   };
 }

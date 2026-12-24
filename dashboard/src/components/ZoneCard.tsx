@@ -3,6 +3,7 @@ import type { DeviceZoneDto } from "../types/dashboard";
 import type {
   ValveCommandDto,
   ValveCommandStatus,
+  ValveCommandType,
   ValveState,
 } from "../types/valveCommand";
 import { valveCommandApi } from "../api/valveCommandApi";
@@ -31,6 +32,7 @@ interface Props {
 interface ActiveCommandTracker {
   id: string;
   targetState: ValveState;
+  type: ValveCommandType;
   status: ValveCommandStatus;
 }
 
@@ -46,6 +48,29 @@ function formatDate(value: string | null): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+function describeCommand(
+  type: ValveCommandType,
+  targetState: ValveState,
+): { progress: string; done: string; name: string } {
+  if (type === "ResetLockout") {
+    return {
+      progress: "Resetting lockout",
+      done: "Lockout reset; the valve stays closed",
+      name: "Reset lockout",
+    };
+  }
+  if (type === "RecoverActuator") {
+    return {
+      progress: "Starting valve recovery",
+      done: "Recovery started; checking that the flow stops",
+      name: "Recover valve",
+    };
+  }
+  return targetState === "Open"
+    ? { progress: "Opening valve", done: "Valve opened", name: "Open valve" }
+    : { progress: "Closing valve", done: "Valve closed", name: "Closed valve" };
 }
 
 function formatCommandId(value: string): string {
@@ -189,7 +214,7 @@ export default function ZoneCard({
   }, [deviceHardwareId, zone.hardwareId]);
 
   const startCommandPolling = useCallback(
-    (commandId: string, targetState: ValveState) => {
+    (commandId: string, targetState: ValveState, type: ValveCommandType) => {
       const schedulePoll = (attempt: number) => {
         pollTimerRef.current = window.setTimeout(async () => {
           if (trackedCommandIdRef.current !== commandId) return;
@@ -212,7 +237,7 @@ export default function ZoneCard({
                 stopCommandPolling();
                 setActiveCommand(null);
                 setFeedback(
-                  `Valve ${targetState === "Open" ? "opened" : "closed"} (${formatCommandId(commandId)})`,
+                  `${describeCommand(type, targetState).done} (${formatCommandId(commandId)})`,
                 );
                 setFeedbackType("success");
                 void loadValveDetails();
@@ -245,6 +270,7 @@ export default function ZoneCard({
               setActiveCommand({
                 id: commandId,
                 targetState,
+                type,
                 status: matched.status,
               });
             }
@@ -283,7 +309,10 @@ export default function ZoneCard({
     ],
   );
 
-  async function handleValveCommand(targetState: ValveState) {
+  async function handleValveCommand(
+    targetState: ValveState,
+    type: ValveCommandType = "SetState",
+  ) {
     stopCommandPolling();
     setLoading(true);
     setFeedback(null);
@@ -292,14 +321,18 @@ export default function ZoneCard({
     try {
       const expiresAt = new Date(Date.now() + 60_000).toISOString();
 
-      const result = await valveCommandApi.registerValveCommand(
-        deviceHardwareId,
-        zone.hardwareId,
-        {
-          targetState,
-          expiresAt,
-        },
-      );
+      const result =
+        type === "SetState"
+          ? await valveCommandApi.registerValveCommand(
+              deviceHardwareId,
+              zone.hardwareId,
+              { targetState, expiresAt },
+            )
+          : await valveCommandApi.registerSafetyCommand(
+              deviceHardwareId,
+              zone.hardwareId,
+              type,
+            );
 
       if (result.status === "Registered") {
         setFeedback(`Command queued (${formatCommandId(result.commandId)})`);
@@ -307,10 +340,11 @@ export default function ZoneCard({
         setActiveCommand({
           id: result.commandId,
           targetState,
+          type,
           status: "Pending",
         });
         trackedCommandIdRef.current = result.commandId;
-        startCommandPolling(result.commandId, targetState);
+        startCommandPolling(result.commandId, targetState, type);
       } else {
         setFeedback(`Registration failed: ${result.status}`);
         setFeedbackType("error");
@@ -393,6 +427,20 @@ export default function ZoneCard({
     };
   }, [showValveDetails, historyOpen]);
 
+  function handleLockoutReset() {
+    if (
+      window.confirm(
+        `Reset the leak lockout for ${zone.name}? Make sure the leak is repaired. The valve stays closed until you open it.`,
+      )
+    ) {
+      void handleValveCommand("Closed", "ResetLockout");
+    }
+  }
+
+  const safety = zone.valve?.safety;
+  const lockedOut = safety?.zoneState === "Lockout";
+  const valveFault = safety?.actuatorStatus === "Fault";
+  const recovering = safety?.recoveryPending ?? false;
   const commandBusy = loading || activeCommand !== null;
 
   return (
@@ -412,6 +460,24 @@ export default function ZoneCard({
               >
                 <AlertTriangle size={12} strokeWidth={2.2} />
                 <span>Sensor leak</span>
+              </span>
+            )}
+            {lockedOut && (
+              <span
+                className="zone-leak-badge"
+                title="The valve cannot be opened until the lockout is reset"
+              >
+                <AlertTriangle size={12} strokeWidth={2.2} />
+                <span>Locked out</span>
+              </span>
+            )}
+            {valveFault && (
+              <span
+                className="zone-leak-badge"
+                title="Water kept flowing after the valve was closed"
+              >
+                <AlertTriangle size={12} strokeWidth={2.2} />
+                <span>{recovering ? "Recovering valve" : "Valve fault"}</span>
               </span>
             )}
             {hasActiveAiAnomaly && (
@@ -471,9 +537,10 @@ export default function ZoneCard({
           <div className="command-progress-banner" role="status">
             <Loader2 size={14} className="icon-spin" />
             <span>
-              {activeCommand.targetState === "Open"
-                ? "Opening valve"
-                : "Closing valve"}
+              {
+                describeCommand(activeCommand.type, activeCommand.targetState)
+                  .progress
+              }
               …
             </span>
             <span
@@ -488,7 +555,13 @@ export default function ZoneCard({
           <button
             type="button"
             className="open-valve-button"
-            disabled={commandBusy || !zone.isEnabled || valveState === "Open"}
+            disabled={
+              commandBusy ||
+              !zone.isEnabled ||
+              valveState === "Open" ||
+              lockedOut ||
+              valveFault
+            }
             onClick={() => void handleValveCommand("Open")}
           >
             {loading ? "Sending..." : "Open valve"}
@@ -503,6 +576,42 @@ export default function ZoneCard({
             {loading ? "Sending..." : "Close valve"}
           </button>
         </div>
+
+        {(lockedOut || valveFault) && (
+          <div className="valve-actions">
+            {lockedOut && (
+              <button
+                type="button"
+                className="close-valve-button"
+                disabled={
+                  commandBusy ||
+                  !zone.isEnabled ||
+                  safety?.leakStatus !== "Dry"
+                }
+                title={
+                  safety?.leakStatus === "Dry"
+                    ? undefined
+                    : "Available once the leak sensor is dry"
+                }
+                onClick={handleLockoutReset}
+              >
+                Reset lockout
+              </button>
+            )}
+            {valveFault && (
+              <button
+                type="button"
+                className="close-valve-button"
+                disabled={commandBusy || !zone.isEnabled || recovering}
+                onClick={() =>
+                  void handleValveCommand("Closed", "RecoverActuator")
+                }
+              >
+                {recovering ? "Recovering..." : "Recover valve"}
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="zone-utility-bar">
           <button
@@ -696,7 +805,7 @@ export default function ZoneCard({
                   <li className="command-item" key={command.id}>
                     <div className="command-item-header">
                       <div>
-                        <strong>{command.targetState} valve</strong>
+                        <strong>{describeCommand(command.type, command.targetState).name}</strong>
                         <span className="command-id">
                           {formatCommandId(command.id)}
                         </span>

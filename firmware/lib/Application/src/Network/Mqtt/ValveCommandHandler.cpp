@@ -65,3 +65,49 @@ ValveCommandResult ValveCommandHandler::handle(
         "Unsupported target state"
     };
 }
+
+ValveCommandResult ValveCommandHandler::handleSafetyCommand(
+    const char* requestedDeviceId,
+    const char* zoneHardwareId,
+    const char* commandType,
+    std::uint32_t currentTimeMs
+) {
+    if (requestedDeviceId == nullptr ||
+        std::strcmp(requestedDeviceId, deviceId) != 0) {
+        return {false, "Device ID does not match"};
+    }
+    if (zoneHardwareId == nullptr || commandType == nullptr) {
+        return {false, "Command is missing a zone or type"};
+    }
+    if (std::strcmp(zoneHardwareId, zone1HardwareId) != 0) {
+        return {false, "Unknown zone"};
+    }
+
+    if (std::strcmp(commandType, "ResetLockout") == 0) {
+        if (zone1Controller.getZoneState() != ZoneState::Lockout) {
+            return {false, "Zone is not locked out"};
+        }
+        if (zone1Controller.getLeakStatus() != LeakStatus::Dry) {
+            return {false, "Leak sensor is not dry"};
+        }
+        const bool reset =
+            zone1Controller.requestLockoutReset(currentTimeMs) ==
+            ResetLockoutResult::ResetSucceeded;
+        return {reset, reset ? nullptr : "Valve closure failed"};
+    }
+
+    if (std::strcmp(commandType, "RecoverActuator") == 0) {
+        if (zone1Controller.getActuatorStatus() != ActuatorStatus::Fault) {
+            return {false, "Valve has no fault to recover from"};
+        }
+        const bool accepted =
+            zone1Controller.requestActuatorRecovery(currentTimeMs) ==
+            ActuatorRecoveryResult::RecoveryAccepted;
+        return {
+            accepted,
+            accepted ? nullptr : "Flow readings are not available"
+        };
+    }
+
+    return {false, "Unsupported command type"};
+}

@@ -7,6 +7,18 @@ function latestEventTimestamp(event: LeakEventDto): number {
   return Number.isNaN(timestamp) ? 0 : timestamp;
 }
 
+const STATUS_ORDER = ["Active", "Acknowledged", "Resolved"];
+const SEVERITY_ORDER = ["Low", "Medium", "High", "Critical"];
+
+// Status only moves forward and severity only rises, so the more advanced
+// copy of an event is always the newer one.
+function progress(event: LeakEventDto): number {
+  return (
+    STATUS_ORDER.indexOf(event.status) * SEVERITY_ORDER.length +
+    SEVERITY_ORDER.indexOf(event.severity)
+  );
+}
+
 export function mergeLeakEvents(
   ...eventLists: readonly (readonly LeakEventDto[])[]
 ): LeakEventDto[] {
@@ -17,7 +29,7 @@ export function mergeLeakEvents(
       const current = eventsById.get(event.id);
       if (
         !current ||
-        latestEventTimestamp(event) >= latestEventTimestamp(current)
+        progress(event) >= progress(current)
       ) {
         eventsById.set(event.id, event);
       }

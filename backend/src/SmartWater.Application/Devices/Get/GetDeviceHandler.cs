@@ -73,7 +73,11 @@ public sealed class GetDeviceQueryHandler
                 {
                     x.ZoneId,
                     x.ReportedState,
-                    x.LastReportedAt
+                    x.LastReportedAt,
+                    x.ZoneState,
+                    x.LeakStatus,
+                    x.ActuatorStatus,
+                    x.RecoveryPending
                 })
                 .ToListAsync(cancellationToken);
 
@@ -113,7 +117,16 @@ public sealed class GetDeviceQueryHandler
                         ? null
                         : new ValveReportedStateDto(
                             valve.ReportedState,
-                            valve.LastReportedAt),
+                            valve.LastReportedAt,
+                                    valve.ZoneState is null ||
+                                    valve.LeakStatus is null ||
+                                    valve.ActuatorStatus is null
+                                        ? null
+                                        : new SmartWater.Domain.Models.ZoneSafety(
+                                            valve.ZoneState,
+                                            valve.LeakStatus,
+                                            valve.ActuatorStatus,
+                                            valve.RecoveryPending)),
                     measurement?.Measurement);
             })
             .ToList();

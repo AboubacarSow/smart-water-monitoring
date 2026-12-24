@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Droplets, ShieldAlert, Sparkles } from "lucide-react";
+import { leakEventApi } from "../api/leakEventApi";
 import type {
   LeakDetectionSource,
   LeakEventDto,
@@ -12,6 +13,7 @@ interface Props {
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  onEventUpdated?: (event: LeakEventDto) => void;
 }
 
 type StatusFilter = "All" | LeakEventStatus;
@@ -106,7 +108,24 @@ export default function LeakEventsPanel({
   loading = false,
   error = null,
   onRetry,
+  onEventUpdated,
 }: Props) {
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  async function updateAlert(id: string, action: "acknowledge" | "resolve") {
+    setUpdatingId(id);
+    setUpdateError(null);
+    try {
+      onEventUpdated?.(await leakEventApi.updateAiAlert(id, action));
+    } catch (error) {
+      console.error("Failed to update AI alert:", error);
+      setUpdateError(`Unable to ${action} the alert. Please try again.`);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("All");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("All");
@@ -241,6 +260,12 @@ export default function LeakEventsPanel({
         </div>
       )}
 
+      {updateError && (
+        <div className="leak-history-error" role="alert">
+          <span>{updateError}</span>
+        </div>
+      )}
+
       {error && (
         <div className="leak-history-error" role="alert">
           <span>{error}</span>
@@ -328,6 +353,32 @@ export default function LeakEventsPanel({
                       </span>
                     )}
                   </span>
+
+                  {event.detectionSource === "AnomalyDetection" &&
+                    event.status !== "Resolved" && (
+                      <div className="leak-actions">
+                        {event.status === "Active" && (
+                          <button
+                            type="button"
+                            className="ghost-link-button"
+                            disabled={updatingId !== null}
+                            onClick={() =>
+                              void updateAlert(event.id, "acknowledge")
+                            }
+                          >
+                            Acknowledge
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="ghost-link-button"
+                          disabled={updatingId !== null}
+                          onClick={() => void updateAlert(event.id, "resolve")}
+                        >
+                          Resolve
+                        </button>
+                      </div>
+                    )}
                 </div>
 
                 <span

@@ -2,6 +2,7 @@ using SmartWater.Application.Models;
 using SmartWater.Application.Abstractions.Dashboard;
 using SmartWater.Application.Dashboard.Events;
 using SmartWater.Domain.Enums;
+using SmartWater.Domain.Models;
 
 namespace SmartWater.Application.ValveStates.Recording;
 
@@ -10,7 +11,8 @@ public sealed record RecordDeviceStateCommand(
     string DeviceHardwareId,
     string ZoneHardwareId,
     ValveState ReportedState,
-    DateTimeOffset ReportedAt)
+    DateTimeOffset ReportedAt,
+    ZoneSafety? Safety = null)
     : IRequest<RecordDeviceStateResult>;
 
 public sealed record RecordDeviceStateResult(
@@ -122,7 +124,8 @@ public sealed class RecordDeviceStateHandler
         {
             valve.ReportState(
                 request.ReportedState,
-                request.ReportedAt);
+                request.ReportedAt,
+                request.Safety);
         }
 
         // 6. Persist a receipt even for stale reports.
@@ -155,7 +158,8 @@ public sealed class RecordDeviceStateHandler
                     request.DeviceHardwareId,
                     request.ZoneHardwareId,
                     request.ReportedState,
-                    request.ReportedAt),
+                    request.ReportedAt,
+                    request.Safety),
                 cancellationToken);
         }
 

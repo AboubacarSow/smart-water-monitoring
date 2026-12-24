@@ -1,3 +1,5 @@
+using SmartWater.Application.Abstractions.Dashboard;
+using SmartWater.Application.Dashboard.Events;
 using SmartWater.Application.Models;
 using SmartWater.Domain.Enums;
 
@@ -55,15 +57,18 @@ public sealed class RecordAvailabilityHandler
 {
     private readonly IApplicationDbContext _context;
     private readonly IDatabaseExceptionClassifier _exceptionClassifier;
+    private readonly IDashboardEventPublisher _dashboardEventPublisher;
     private readonly TimeProvider _timeProvider;
 
     public RecordAvailabilityHandler(
         IApplicationDbContext context,
         IDatabaseExceptionClassifier exceptionClassifier,
+        IDashboardEventPublisher dashboardEventPublisher,
         TimeProvider timeProvider)
     {
         _context = context;
         _exceptionClassifier = exceptionClassifier;
+        _dashboardEventPublisher = dashboardEventPublisher;
         _timeProvider = timeProvider;
     }
 
@@ -127,6 +132,17 @@ public sealed class RecordAvailabilityHandler
         try
         {
             await _context.SaveChangesAsync(cancellationToken);
+
+            if (!isStale)
+            {
+                await _dashboardEventPublisher.PublishDeviceStatusRecordedAsync(
+                    new DeviceStatusRecordedEvent(
+                        device.HardwareId,
+                        device.Status,
+                        device.LastSeenAt),
+                    cancellationToken);
+            }
+
             return new RecordDeviceAvailabilityResult(
                 isStale
                     ? AvailabilityResultStatus.Stale

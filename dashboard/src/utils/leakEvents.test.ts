@@ -30,6 +30,12 @@ describe("mergeLeakEvents", () => {
     expect(events).toEqual([resolvedEvent]);
   });
 
+  it("keeps the raised severity when an older copy arrives later", () => {
+    const raised: LeakEventDto = { ...activeEvent, severity: "Critical" };
+
+    expect(mergeLeakEvents([raised], [activeEvent])).toEqual([raised]);
+  });
+
   it("sorts events by their latest transition in reverse chronological order", () => {
     const otherEvent: LeakEventDto = {
       ...activeEvent,

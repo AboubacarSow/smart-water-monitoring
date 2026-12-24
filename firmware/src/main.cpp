@@ -162,6 +162,58 @@ const char* leakStatusToString(LeakStatus status) {
     }
 }
 
+const char* zoneStateToString(ZoneState state) {
+    switch (state) {
+        case ZoneState::LeakDetected:
+            return "LeakDetected";
+        case ZoneState::Closing:
+            return "Closing";
+        case ZoneState::Lockout:
+            return "Lockout";
+        case ZoneState::SafeClosed:
+            return "SafeClosed";
+        case ZoneState::Normal:
+        default:
+            return "Normal";
+    }
+}
+
+const char* actuatorStatusToString(ActuatorStatus status) {
+    switch (status) {
+        case ActuatorStatus::Healthy:
+            return "Healthy";
+        case ActuatorStatus::Fault:
+            return "Fault";
+        case ActuatorStatus::Unknown:
+        default:
+            return "Unknown";
+    }
+}
+
+// Queues a state report whenever the lockout, leak sensor, valve health or
+// recovery progress changes, whatever caused the change.
+void queueSafetyReportIfChanged() {
+    static ZoneState reportedZoneState = zone1.getState();
+    static LeakStatus reportedLeakStatus = zone1.getLeakStatus();
+    static ActuatorStatus reportedActuatorStatus = zone1.getActuatorStatus();
+    static bool reportedRecovery = false;
+
+    const bool recovery = zone1Controller.isActuatorRecoveryPending();
+    if (zone1.getState() == reportedZoneState &&
+        zone1.getLeakStatus() == reportedLeakStatus &&
+        zone1.getActuatorStatus() == reportedActuatorStatus &&
+        recovery == reportedRecovery) {
+        return;
+    }
+
+    reportedZoneState = zone1.getState();
+    reportedLeakStatus = zone1.getLeakStatus();
+    reportedActuatorStatus = zone1.getActuatorStatus();
+    reportedRecovery = recovery;
+    pendingZone1ValveStateReport = true;
+    zone1ValveStateReportAttempted = false;
+}
+
 const char* anomalySeverityToString(AnomalySeverity severity) {
     switch (severity) {
         case AnomalySeverity::High:
@@ -453,12 +505,15 @@ void loop() {
         zone1ValveStateReportAttempted = false;
         pendingZone1ValveStateReport = true;
     } else if (
-        !availabilityReportedOnline &&
-        (!availabilityAttempted ||
-         static_cast<std::uint32_t>(
-             currentTimeMs - lastAvailabilityAttemptMs
-         ) >= 5000)
+        !availabilityAttempted ||
+        static_cast<std::uint32_t>(
+            currentTimeMs - lastAvailabilityAttemptMs
+        ) >= (availabilityReportedOnline
+                ? HardwareConfig::HeartbeatIntervalMs
+                : HardwareConfig::HeartbeatRetryIntervalMs)
     ) {
+        // Repeated "Online" messages are the heartbeat the backend relies on
+        // to notice a device that lost power or its network.
         availabilityReportedOnline =
             mqttDeviceReporter.publishAvailability(true);
         availabilityAttempted = true;
@@ -539,6 +594,7 @@ void loop() {
         }
     }
 
+    queueSafetyReportIfChanged();
     if (
         mqttIsOnline &&
         pendingZone1ValveStateReport &&
@@ -549,7 +605,11 @@ void loop() {
     ) {
         const bool published = mqttDeviceReporter.publishValveState(
             HardwareConfig::Zone1HardwareId,
-            zone1.getValveState()
+            zone1.getValveState(),
+            zoneStateToString(zone1.getState()),
+            leakStatusToString(zone1.getLeakStatus()),
+            actuatorStatusToString(zone1.getActuatorStatus()),
+            zone1Controller.isActuatorRecoveryPending()
         );
 
         if (published) {

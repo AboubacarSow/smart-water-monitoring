@@ -65,6 +65,17 @@ public sealed class LeakEvent
             detectedAt);
     }
 
+    /// <summary>Raises the severity; a lower report never downgrades it.</summary>
+    public void RaiseSeverity(LeakSeverity severity)
+    {
+        if (Status == LeakEventStatus.Resolved)
+            throw new InvalidOperationException(
+                "A resolved leak event cannot change severity.");
+
+        if (severity > Severity)
+            Severity = severity;
+    }
+
     public void Acknowledge(DateTimeOffset acknowledgedAt)
     {
         if (Status != LeakEventStatus.Active)
