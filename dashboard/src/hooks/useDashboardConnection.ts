@@ -9,7 +9,10 @@ import {
 import type { ConnectionStatus } from "../types/dashboard";
 import type { TelemetryRecordedEvent } from "../types/telemetry";
 import type { LeakEventDto } from "../types/dashboard";
-import type { ValveStateRecordedEvent } from "../types/dashboard";
+import type {
+  DeviceStatusRecordedEvent,
+  ValveStateRecordedEvent,
+} from "../types/dashboard";
 
 interface UseDashboardConnectionResult {
   connectionStatus: ConnectionStatus;
@@ -19,6 +22,7 @@ export function useDashboardConnection(
   onTelemetryRecorded: (event: TelemetryRecordedEvent) => void,
   onLeakEventRecorded: (event: LeakEventDto) => void,
   onValveStateRecorded: (event: ValveStateRecordedEvent) => void,
+  onDeviceStatusRecorded: (event: DeviceStatusRecordedEvent) => void,
   onReconnected?: () => void,
 ): UseDashboardConnectionResult {
   const [connectionStatus, setConnectionStatus] =
@@ -40,6 +44,7 @@ export function useDashboardConnection(
     connection.on("TelemetryRecorded", onTelemetryRecorded);
     connection.on("LeakEventRecorded", onLeakEventRecorded);
     connection.on("ValveStateRecorded", onValveStateRecorded);
+    connection.on("DeviceStatusRecorded", onDeviceStatusRecorded);
 
     connection.onreconnecting(() => {
       setConnectionStatus("Reconnecting");
@@ -106,9 +111,15 @@ export function useDashboardConnection(
       connection.off("TelemetryRecorded", onTelemetryRecorded);
       connection.off("LeakEventRecorded", onLeakEventRecorded);
       connection.off("ValveStateRecorded", onValveStateRecorded);
+      connection.off("DeviceStatusRecorded", onDeviceStatusRecorded);
       void connection.stop();
     };
-  }, [onTelemetryRecorded, onLeakEventRecorded, onValveStateRecorded]);
+  }, [
+    onTelemetryRecorded,
+    onLeakEventRecorded,
+    onValveStateRecorded,
+    onDeviceStatusRecorded,
+  ]);
 
   return { connectionStatus };
 }

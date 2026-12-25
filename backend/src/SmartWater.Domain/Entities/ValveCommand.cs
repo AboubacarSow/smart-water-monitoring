@@ -10,6 +10,8 @@ public sealed class ValveCommand
 
     public ValveState TargetState { get; private set; }
 
+    public ValveCommandType Type { get; private set; }
+
     public ValveCommandStatus Status { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -29,11 +31,13 @@ public sealed class ValveCommand
         Guid valveId,
         ValveState targetState,
         DateTimeOffset createdAt,
-        DateTimeOffset expiresAt)
+        DateTimeOffset expiresAt,
+        ValveCommandType type)
     {
         Id = Guid.NewGuid();
         ValveId = valveId;
         TargetState = targetState;
+        Type = type;
         Status = ValveCommandStatus.Pending;
         CreatedAt = createdAt;
         ExpiresAt = expiresAt;
@@ -43,7 +47,8 @@ public sealed class ValveCommand
         Guid valveId,
         ValveState targetState,
         DateTimeOffset createdAt,
-        DateTimeOffset expiresAt)
+        DateTimeOffset expiresAt,
+        ValveCommandType type = ValveCommandType.SetState)
     {
         if (valveId == Guid.Empty)
             throw new ArgumentException(
@@ -63,7 +68,8 @@ public sealed class ValveCommand
             valveId,
             targetState,
             createdAt,
-            expiresAt);
+            expiresAt,
+            type);
     }
 
     public void Acknowledge(DateTimeOffset acknowledgedAt)

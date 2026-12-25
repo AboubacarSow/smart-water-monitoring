@@ -6,6 +6,8 @@ export interface ValveCommandRequest{
 
 export type ValveState = "Open" | "Closed";
 
+export type ValveCommandType = "SetState" | "ResetLockout" | "RecoverActuator";
+
 export type RegisterValveCommandStatus = 
     | "Registered"
     | "DeviceNotFound"
@@ -28,6 +30,7 @@ export interface ValveCommandDto {
     deviceHardwareId : string,
     zoneHardwareId : string ,
     targetState : ValveState,
+    type : ValveCommandType,
     status : ValveCommandStatus,
     createdAt : string,
     expiresAt : string,

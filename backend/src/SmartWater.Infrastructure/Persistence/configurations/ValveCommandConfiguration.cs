@@ -17,6 +17,12 @@ public class ValveCommandConfiguration : IEntityTypeConfiguration<ValveCommand>
             .HasMaxLength(20)
             .IsRequired();
 
+        builder.Property(x => x.Type)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(SmartWater.Domain.Enums.ValveCommandType.SetState)
+            .IsRequired();
+
         builder.HasOne<Valve>()
             .WithMany()
             .HasForeignKey(x => x.ValveId);

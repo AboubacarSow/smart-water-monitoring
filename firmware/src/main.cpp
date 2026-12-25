@@ -6,10 +6,7 @@
 #include "config/NetworkConfig.h"
 
 #include "Zone.h"
-#include "FlowAnomalyMonitor.h"
-#include "FlowFeatureWindow.h"
 #include "FlowMeasurement.h"
-#include "IsolationForestModel.h"
 #include "LeakDebounceFilter.h"
 #include "LeakMonitor.h"
 #include "SafetyManager.h"
@@ -33,17 +30,6 @@ ArduinoGpio gpio;
 FlowPulseCounter zone1FlowPulseCounter(gpio);
 FlowMeasurement zone1FlowMeasurement(
     HardwareConfig::FlowSensorPulsesPerLiter
-);
-FlowFeatureWindow zone1FlowFeatureWindow;
-IsolationForestModel zone1IsolationForestModel;
-FlowAnomalyMonitor zone1FlowAnomalyMonitor(
-    zone1FlowFeatureWindow,
-    zone1IsolationForestModel,
-    {
-        HardwareConfig::AiEvaluationIntervalSamples,
-        HardwareConfig::AiConsecutiveAnomaliesRequired,
-        HardwareConfig::AiAlertCooldownMs
-    }
 );
 
 GpioLeakSensor zone1LeakSensor(
@@ -79,11 +65,6 @@ std::uint32_t lastZone1LeakReportAttemptMs = 0;
 bool pendingZone1LeakClearReport = false;
 bool zone1LeakClearReportAttempted = false;
 std::uint32_t lastZone1LeakClearReportAttemptMs = 0;
-
-bool pendingZone1AiAnomalyReport = false;
-bool zone1AiAnomalyReportAttempted = false;
-std::uint32_t lastZone1AiAnomalyReportAttemptMs = 0;
-AnomalySeverity pendingZone1AiSeverity = AnomalySeverity::Medium;
 
 bool pendingZone1ValveStateReport = true;
 bool zone1ValveStateReportAttempted = false;
@@ -172,15 +153,56 @@ const char* leakStatusToString(LeakStatus status) {
     }
 }
 
-const char* anomalySeverityToString(AnomalySeverity severity) {
-    switch (severity) {
-        case AnomalySeverity::High:
-            return "High";
-        case AnomalySeverity::Medium:
-        case AnomalySeverity::None:
+const char* zoneStateToString(ZoneState state) {
+    switch (state) {
+        case ZoneState::LeakDetected:
+            return "LeakDetected";
+        case ZoneState::Closing:
+            return "Closing";
+        case ZoneState::Lockout:
+            return "Lockout";
+        case ZoneState::SafeClosed:
+            return "SafeClosed";
+        case ZoneState::Normal:
         default:
-            return "Medium";
+            return "Normal";
     }
+}
+
+const char* actuatorStatusToString(ActuatorStatus status) {
+    switch (status) {
+        case ActuatorStatus::Healthy:
+            return "Healthy";
+        case ActuatorStatus::Fault:
+            return "Fault";
+        case ActuatorStatus::Unknown:
+        default:
+            return "Unknown";
+    }
+}
+
+// Queues a state report whenever the lockout, leak sensor, valve health or
+// recovery progress changes, whatever caused the change.
+void queueSafetyReportIfChanged() {
+    static ZoneState reportedZoneState = zone1.getState();
+    static LeakStatus reportedLeakStatus = zone1.getLeakStatus();
+    static ActuatorStatus reportedActuatorStatus = zone1.getActuatorStatus();
+    static bool reportedRecovery = false;
+
+    const bool recovery = zone1Controller.isActuatorRecoveryPending();
+    if (zone1.getState() == reportedZoneState &&
+        zone1.getLeakStatus() == reportedLeakStatus &&
+        zone1.getActuatorStatus() == reportedActuatorStatus &&
+        recovery == reportedRecovery) {
+        return;
+    }
+
+    reportedZoneState = zone1.getState();
+    reportedLeakStatus = zone1.getLeakStatus();
+    reportedActuatorStatus = zone1.getActuatorStatus();
+    reportedRecovery = recovery;
+    pendingZone1ValveStateReport = true;
+    zone1ValveStateReportAttempted = false;
 }
 
 void queueValveStateReportIfChanged(ValveState previousState) {
@@ -283,6 +305,7 @@ void handleSerialValveTestCommands(std::uint32_t currentTimeMs) {
 
     queueValveStateReportIfChanged(previousValveState);
 }
+
 void setup() {
     Serial.begin(115200);
 
@@ -530,16 +553,18 @@ void loop() {
         availabilityAttempted = false;
         zone1LeakReportAttempted = false;
         zone1LeakClearReportAttempted = false;
-        zone1AiAnomalyReportAttempted = false;
         zone1ValveStateReportAttempted = false;
         pendingZone1ValveStateReport = true;
     } else if (
-        !availabilityReportedOnline &&
-        (!availabilityAttempted ||
-         static_cast<std::uint32_t>(
-             currentTimeMs - lastAvailabilityAttemptMs
-         ) >= 5000)
+        !availabilityAttempted ||
+        static_cast<std::uint32_t>(
+            currentTimeMs - lastAvailabilityAttemptMs
+        ) >= (availabilityReportedOnline
+                ? HardwareConfig::HeartbeatIntervalMs
+                : HardwareConfig::HeartbeatRetryIntervalMs)
     ) {
+        // Repeated "Online" messages are the heartbeat the backend relies on
+        // to notice a device that lost power or its network.
         availabilityReportedOnline =
             mqttDeviceReporter.publishAvailability(true);
         availabilityAttempted = true;
@@ -595,31 +620,7 @@ void loop() {
         }
     }
 
-    if (
-        mqttIsOnline &&
-        pendingZone1AiAnomalyReport &&
-        (!zone1AiAnomalyReportAttempted ||
-         static_cast<std::uint32_t>(
-             currentTimeMs - lastZone1AiAnomalyReportAttemptMs
-         ) >= HardwareConfig::LeakReportRetryIntervalMs)
-    ) {
-        const bool published = mqttDeviceReporter.publishLeakDetected(
-            HardwareConfig::Zone1HardwareId,
-            "AnomalyDetection",
-            anomalySeverityToString(pendingZone1AiSeverity)
-        );
-
-        if (published) {
-            Serial.println("[MQTT] Zone 1 AI anomaly event queued.");
-            pendingZone1AiAnomalyReport = false;
-            zone1AiAnomalyReportAttempted = false;
-        } else {
-            Serial.println("[MQTT] Failed to queue Zone 1 AI anomaly event.");
-            zone1AiAnomalyReportAttempted = true;
-            lastZone1AiAnomalyReportAttemptMs = currentTimeMs;
-        }
-    }
-
+    queueSafetyReportIfChanged();
     if (
         mqttIsOnline &&
         pendingZone1ValveStateReport &&
@@ -630,7 +631,11 @@ void loop() {
     ) {
         const bool published = mqttDeviceReporter.publishValveState(
             HardwareConfig::Zone1HardwareId,
-            zone1.getValveState()
+            zone1.getValveState(),
+            zoneStateToString(zone1.getState()),
+            leakStatusToString(zone1.getLeakStatus()),
+            actuatorStatusToString(zone1.getActuatorStatus()),
+            zone1Controller.isActuatorRecoveryPending()
         );
 
         if (published) {

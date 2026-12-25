@@ -130,6 +130,7 @@ function DashboardHarness() {
     dashboardState.updateTelemetry,
     dashboardState.updateLeakEvent,
     dashboardState.updateValveState,
+    dashboardState.updateDeviceStatus,
     () => {
       void dashboardState.refresh();
     },
@@ -142,6 +143,11 @@ function DashboardHarness() {
       "span",
       { "data-testid": "valve-state" },
       dashboardState.dashboard?.devices[0]?.zones[0]?.valve?.reportedState,
+    ),
+    createElement(
+      "span",
+      { "data-testid": "device-status" },
+      dashboardState.dashboard?.devices[0]?.status,
     ),
     createElement(
       "span",
@@ -259,6 +265,29 @@ describe("dashboard leak event connection", () => {
       valveStateHandler,
     );
     expect(signalrMock.connection.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a device going offline and back online live", async () => {
+    await act(async () => {
+      root?.render(createElement(DashboardHarness));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const status = () =>
+      container.querySelector("[data-testid='device-status']")?.textContent;
+    const send = (deviceStatus: string) =>
+      act(async () => {
+        signalrMock.handlers.get("DeviceStatusRecorded")?.({
+          deviceHardwareId: "ESP32-001",
+          status: deviceStatus,
+          lastSeenAt: "2026-12-20T10:02:00Z",
+        });
+      });
+
+    expect(status()).toBe("Online");
+    await send("Offline");
+    expect(status()).toBe("Offline");
+    await send("Online");
+    expect(status()).toBe("Online");
   });
 
   it("shows loading, empty, error, and cleared states", async () => {

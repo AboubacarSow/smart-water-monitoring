@@ -6,4 +6,8 @@ public sealed record DeviceStateMessage(
     string DeviceId,
     DateTimeOffset OccurredAt,
     string ZoneId,
-    string ValveState);
+    string ValveState,
+    string? ZoneState = null,
+    string? LeakStatus = null,
+    string? ActuatorStatus = null,
+    bool RecoveryPending = false);

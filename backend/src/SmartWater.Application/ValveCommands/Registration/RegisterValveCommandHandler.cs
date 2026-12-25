@@ -9,7 +9,8 @@ public sealed record RegisterValveCommandCommand(
     string DeviceHardwareId,
     string ZoneHardwareId,
     ValveState TargetState,
-    DateTimeOffset ExpiresAt
+    DateTimeOffset ExpiresAt,
+    ValveCommandType Type = ValveCommandType.SetState
 ) : IRequest<RegisterValveCommandResult>;
 
 public enum RegisterValveCommandStatus
@@ -119,16 +120,20 @@ public sealed class RegisterValveCommandHandler
             valve.Id,
             request.TargetState,
             now,
-            request.ExpiresAt);
+            request.ExpiresAt,
+            request.Type);
 
         var message = new ValveCommandMessage(
-        SchemaVersion: 1,
+        // Version 2 makes firmware without these commands ignore them,
+        // instead of treating them as a plain close.
+        SchemaVersion: request.Type == ValveCommandType.SetState ? 1 : 2,
         CommandId: valveCommand.Id,
         DeviceId: device.HardwareId,
         IssuedAt: valveCommand.CreatedAt,
         ExpiresAt: valveCommand.ExpiresAt,
         ZoneId: zone.HardwareZoneId,
-        TargetState: valveCommand.TargetState.ToString());
+        TargetState: valveCommand.TargetState.ToString(),
+        CommandType: valveCommand.Type.ToString());
 
         var payload = JsonSerializer.Serialize(message);
 

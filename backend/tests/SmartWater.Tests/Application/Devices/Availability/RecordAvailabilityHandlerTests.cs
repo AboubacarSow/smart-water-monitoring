@@ -189,6 +189,7 @@ public class RecordAvailabilityHandlerTests
         return new RecordAvailabilityHandler(
             context,
             new TestDatabaseExceptionClassifier(),
+            Moq.Mock.Of<SmartWater.Application.Abstractions.Dashboard.IDashboardEventPublisher>(),
             new FixedTimeProvider(Now));
     }
 

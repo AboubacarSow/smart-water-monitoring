@@ -147,8 +147,13 @@ void MqttCommandProcessor::handleMessage(
     JsonDocument message;
     const DeserializationError error =
         deserializeJson(message, payload, length);
+    const int schemaVersion =
+        getCommandField(message, "schemaVersion", "SchemaVersion").as<int>();
     if (error ||
-        getCommandField(message, "schemaVersion", "SchemaVersion").as<int>() != 1 ||
+        (schemaVersion != 1 && schemaVersion != 2) ||
+        (schemaVersion == 2 &&
+         !getCommandField(message, "commandType", "CommandType")
+              .is<const char*>()) ||
         !getCommandField(message, "commandId", "CommandId").is<const char*>() ||
         !getCommandField(message, "deviceId", "DeviceId").is<const char*>() ||
         !getCommandField(message, "issuedAt", "IssuedAt").is<const char*>() ||
@@ -209,12 +214,19 @@ void MqttCommandProcessor::handleMessage(
     );
 
     const ValveCommandResult result =
-        valveCommandHandler.handle(
-            commandDeviceId,
-            zoneId,
-            targetState,
-            millis()
-        );
+        schemaVersion == 2
+            ? valveCommandHandler.handleSafetyCommand(
+                commandDeviceId,
+                zoneId,
+                getCommandField(message, "commandType", "CommandType"),
+                millis()
+            )
+            : valveCommandHandler.handle(
+                commandDeviceId,
+                zoneId,
+                targetState,
+                millis()
+            );
     deviceReporter.publishCommandAcknowledgment(
         commandId,
         result.succeeded ? "Executed" : "Failed",

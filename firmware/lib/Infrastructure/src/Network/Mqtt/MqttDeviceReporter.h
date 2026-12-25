@@ -16,7 +16,11 @@ public:
         double flowRateLitersPerMinute,
         double totalVolumeLiters
     );
-    bool publishValveState(const char* zoneId, ValveState state);
+    bool publishValveState(const char* zoneId, ValveState state,
+        const char* zoneState,
+        const char* leakStatus,
+        const char* actuatorStatus,
+        bool recoveryPending);
     bool publishLeakDetected(
         const char* zoneId,
         const char* source,

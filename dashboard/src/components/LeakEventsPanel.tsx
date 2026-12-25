@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Droplets, ShieldAlert, Sparkles } from "lucide-react";
+import { leakEventApi } from "../api/leakEventApi";
 import type {
-  LeakDetectionSource,
   LeakEventDto,
   LeakEventStatus,
   LeakSeverity,
@@ -12,11 +11,11 @@ interface Props {
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  onEventUpdated?: (event: LeakEventDto) => void;
 }
 
 type StatusFilter = "All" | LeakEventStatus;
 type SeverityFilter = "All" | LeakSeverity;
-type SourceFilter = "All" | LeakDetectionSource;
 
 const STATUS_FILTERS: StatusFilter[] = [
   "All",
@@ -31,13 +30,6 @@ const SEVERITY_FILTERS: SeverityFilter[] = [
   "High",
   "Medium",
   "Low",
-];
-
-const SOURCE_FILTERS: { value: SourceFilter; label: string }[] = [
-  { value: "All", label: "All sources" },
-  { value: "PhysicalSensor", label: "Physical Sensor" },
-  { value: "AnomalyDetection", label: "AI Model" },
-  { value: "RuleBased", label: "Rule Based" },
 ];
 
 function formatDate(value: string): string {
@@ -68,37 +60,8 @@ function formatRelativeTime(value: string, nowMs: number): string {
   return `${diffDays}d ago`;
 }
 
-function SourceBadge({ source }: { source: LeakDetectionSource }) {
-  if (source === "AnomalyDetection") {
-    return (
-      <span
-        className="leak-source-tag ai"
-        title="Detected by on-device ESP32 AI model (advisory only; no automatic valve shutoff)"
-      >
-        <Sparkles size={12} strokeWidth={2.2} />
-        <span>AI Model · Advisory</span>
-      </span>
-    );
-  }
-
-  if (source === "PhysicalSensor") {
-    return (
-      <span
-        className="leak-source-tag sensor"
-        title="Detected by physical leak/rain sensor (triggers automatic local valve shutoff)"
-      >
-        <Droplets size={12} strokeWidth={2.2} />
-        <span>Physical Sensor · Auto-shutoff</span>
-      </span>
-    );
-  }
-
-  return (
-    <span className="leak-source-tag rule">
-      <ShieldAlert size={12} strokeWidth={2.2} />
-      <span>Rule Based</span>
-    </span>
-  );
+function formatDetectionSource(source: string): string {
+  return source.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 
 export default function LeakEventsPanel({
@@ -106,10 +69,26 @@ export default function LeakEventsPanel({
   loading = false,
   error = null,
   onRetry,
+  onEventUpdated,
 }: Props) {
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  async function updateAlert(id: string, action: "acknowledge" | "resolve") {
+    setUpdatingId(id);
+    setUpdateError(null);
+    try {
+      onEventUpdated?.(await leakEventApi.updateAiAlert(id, action));
+    } catch (error) {
+      console.error("Failed to update AI alert:", error);
+      setUpdateError(`Unable to ${action} the alert. Please try again.`);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("All");
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("All");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -146,9 +125,6 @@ export default function LeakEventsPanel({
         if (severityFilter !== "All" && event.severity !== severityFilter) {
           return false;
         }
-        if (sourceFilter !== "All" && event.detectionSource !== sourceFilter) {
-          return false;
-        }
         return true;
       })
       .sort(
@@ -160,21 +136,16 @@ export default function LeakEventsPanel({
             a.resolvedAt ?? a.acknowledgedAt ?? a.detectedAt,
           ).getTime(),
       );
-  }, [events, statusFilter, severityFilter, sourceFilter]);
+  }, [events, statusFilter, severityFilter]);
 
-  const hasActiveFilter =
-    statusFilter !== "All" ||
-    severityFilter !== "All" ||
-    sourceFilter !== "All";
+  const hasActiveFilter = statusFilter !== "All" || severityFilter !== "All";
 
   return (
     <section className="panel" id="leak-events-section">
       <div className="panel-heading">
         <div>
           <h2>Leak events</h2>
-          <p>
-            Physical sensor shutoffs and on-device AI flow anomaly alerts
-          </p>
+          <p>Detection and resolution history</p>
         </div>
 
         <span className="event-count">
@@ -203,41 +174,28 @@ export default function LeakEventsPanel({
             ))}
           </div>
 
-          <div className="leak-select-group">
-            <label className="leak-severity-filter">
-              <span>Source</span>
-              <select
-                className="leak-severity-select"
-                value={sourceFilter}
-                onChange={(event) =>
-                  setSourceFilter(event.target.value as SourceFilter)
-                }
-              >
-                {SOURCE_FILTERS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <label className="leak-severity-filter">
+            <span>Severity</span>
+            <select
+              className="leak-severity-select"
+              value={severityFilter}
+              onChange={(event) =>
+                setSeverityFilter(event.target.value as SeverityFilter)
+              }
+            >
+              {SEVERITY_FILTERS.map((severity) => (
+                <option key={severity} value={severity}>
+                  {severity === "All" ? "All severities" : severity}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
 
-            <label className="leak-severity-filter">
-              <span>Severity</span>
-              <select
-                className="leak-severity-select"
-                value={severityFilter}
-                onChange={(event) =>
-                  setSeverityFilter(event.target.value as SeverityFilter)
-                }
-              >
-                {SEVERITY_FILTERS.map((severity) => (
-                  <option key={severity} value={severity}>
-                    {severity === "All" ? "All severities" : severity}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+      {updateError && (
+        <div className="leak-history-error" role="alert">
+          <span>{updateError}</span>
         </div>
       )}
 
@@ -270,16 +228,12 @@ export default function LeakEventsPanel({
       ) : events.length > 0 && filteredEvents.length === 0 ? (
         <div className="empty-state">
           <h3>No matching leak events</h3>
-          <p>
-            No leak events match the selected status, source, and severity
-            filters.
-          </p>
+          <p>No leak events match the selected status and severity filters.</p>
           <button
             type="button"
             className="refresh-button"
             onClick={() => {
               setStatusFilter("All");
-              setSourceFilter("All");
               setSeverityFilter("All");
             }}
           >
@@ -308,12 +262,14 @@ export default function LeakEventsPanel({
                       {event.deviceHardwareId} / {event.zoneHardwareId}
                     </strong>
 
-                    <SourceBadge source={event.detectionSource} />
-
                     <span
                       className={`severity-badge ${event.severity.toLowerCase()}`}
                     >
                       {event.severity}
+                    </span>
+
+                    <span className="leak-source-tag">
+                      {formatDetectionSource(event.detectionSource)}
                     </span>
                   </div>
 
@@ -328,6 +284,32 @@ export default function LeakEventsPanel({
                       </span>
                     )}
                   </span>
+
+                  {event.detectionSource === "AnomalyDetection" &&
+                    event.status !== "Resolved" && (
+                      <div className="leak-actions">
+                        {event.status === "Active" && (
+                          <button
+                            type="button"
+                            className="ghost-link-button"
+                            disabled={updatingId !== null}
+                            onClick={() =>
+                              void updateAlert(event.id, "acknowledge")
+                            }
+                          >
+                            Acknowledge
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="ghost-link-button"
+                          disabled={updatingId !== null}
+                          onClick={() => void updateAlert(event.id, "resolve")}
+                        >
+                          Resolve
+                        </button>
+                      </div>
+                    )}
                 </div>
 
                 <span

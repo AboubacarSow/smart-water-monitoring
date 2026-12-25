@@ -81,4 +81,24 @@ public sealed class DashboardEventPublisher
                 notification.ZoneHardwareId);
         }
     }
+
+    public async Task PublishDeviceStatusRecordedAsync(
+        DeviceStatusRecordedEvent notification,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _hubContext.Clients.All.SendAsync(
+                "DeviceStatusRecorded",
+                notification,
+                cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(
+                exception,
+                "Failed to publish device status notification to the dashboard. Device: {DeviceHardwareId}",
+                notification.DeviceHardwareId);
+        }
+    }
 }

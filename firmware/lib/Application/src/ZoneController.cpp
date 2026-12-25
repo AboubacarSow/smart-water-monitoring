@@ -114,6 +114,22 @@ ValveState ZoneController::getValveState() const {
     return zone.getValveState();
 }
 
+ZoneState ZoneController::getZoneState() const {
+    return zone.getState();
+}
+
+LeakStatus ZoneController::getLeakStatus() const {
+    return zone.getLeakStatus();
+}
+
+ActuatorStatus ZoneController::getActuatorStatus() const {
+    return zone.getActuatorStatus();
+}
+
+bool ZoneController::isActuatorRecoveryPending() const {
+    return actuatorRecoveryPending;
+}
+
 ActuatorRecoveryResult ZoneController::requestActuatorRecovery(
     std::uint32_t currentTimeMs
 ) {
@@ -126,8 +142,7 @@ ActuatorRecoveryResult ZoneController::requestActuatorRecovery(
 
     if (
         !flowVerificationEnabled() ||
-        !hasFlowObservation ||
-        !latestSampleShowsFlow
+        !hasFlowObservation
     ) {
         return ActuatorRecoveryResult::Rejected;
     }
@@ -199,6 +214,10 @@ FlowVerificationOutcome ZoneController::observeFlowSample(
         const bool opening =
             pendingFlowVerification == PendingFlowVerification::Opening;
         cancelFlowVerification();
+        // Real flow after the whole window means the valve did not close.
+        if (!opening && latestSampleShowsFlow) {
+            zone.setActuatorStatus(ActuatorStatus::Fault);
+        }
         return opening
             ? FlowVerificationOutcome::OpenInconclusive
             : FlowVerificationOutcome::CloseInconclusive;
@@ -242,7 +261,7 @@ bool ZoneController::startCloseVerification(
     if (
         !flowVerificationEnabled() ||
         !hasFlowObservation ||
-        !latestSampleShowsFlow
+        (!latestSampleShowsFlow && !recoveringActuator)
     ) {
         return false;
     }

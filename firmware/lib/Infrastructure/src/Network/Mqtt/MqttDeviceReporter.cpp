@@ -176,7 +176,11 @@ bool MqttDeviceReporter::publishTelemetry(
 
 bool MqttDeviceReporter::publishValveState(
     const char* zoneId,
-    ValveState state
+    ValveState state,
+    const char* zoneState,
+    const char* leakStatus,
+    const char* actuatorStatus,
+    bool recoveryPending
 ) {
     if (zoneId == nullptr || zoneId[0] == '\0' ||
         (state != ValveState::Open && state != ValveState::Closed)) {
@@ -192,8 +196,12 @@ bool MqttDeviceReporter::publishValveState(
     message["zoneId"] = zoneId;
     message["valveState"] =
         state == ValveState::Open ? "Open" : "Closed";
+    message["zoneState"] = zoneState;
+    message["leakStatus"] = leakStatus;
+    message["actuatorStatus"] = actuatorStatus;
+    message["recoveryPending"] = recoveryPending;
 
-    char payload[320];
+    char payload[448];
     const std::size_t payloadLength =
         serializeJson(message, payload, sizeof(payload));
     if (payloadLength == 0 || payloadLength >= sizeof(payload)) {

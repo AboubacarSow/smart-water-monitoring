@@ -6,12 +6,14 @@ using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
 using SmartWater.Application.Devices.Availability;
+using SmartWater.Application.Devices.Heartbeat;
 using SmartWater.Application.LeakEvents.Recording;
 using SmartWater.Application.Messaging.Contracts;
 using SmartWater.Application.Telemetry.Recording;
 using SmartWater.Application.ValveCommands.Acknowledgments;
 using SmartWater.Application.ValveStates.Recording;
 using SmartWater.Domain.Enums;
+using SmartWater.Domain.Models;
 
 namespace SmartWater.Api.Messaging;
 
@@ -199,6 +201,11 @@ public sealed class MqttBackgroundService : BackgroundService
 
             var topicDeviceId = segments[3];
 
+            // Any message proves the device is alive. Availability is handled
+            // on its own because it can also announce a shutdown.
+            if (segments[4] is "telemetry" or "state" or "events" or "commands")
+                await RecordDeviceContactAsync(topicDeviceId);
+
             switch (segments[4])
             {
                 case "telemetry":
@@ -245,6 +252,27 @@ public sealed class MqttBackgroundService : BackgroundService
     }
 
 
+
+    private async Task RecordDeviceContactAsync(string deviceId)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            await scope.ServiceProvider
+                .GetRequiredService<IMediator>()
+                .Send(
+                    new RecordDeviceContactCommand(deviceId),
+                    CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            // Liveness tracking must never block the message itself.
+            _logger.LogError(
+                exception,
+                "Failed to record contact from {DeviceId}.",
+                deviceId);
+        }
+    }
 
     public override void Dispose()
     {
@@ -466,6 +494,10 @@ public sealed class MqttBackgroundService : BackgroundService
             message.DeviceId,
             status,
             result.Status);
+
+        // After the handler, so the server clock wins over the device clock.
+        if (status == DeviceStatus.Online)
+            await RecordDeviceContactAsync(topicDeviceId);
     }
 
     private async Task HandleDeviceStateAsync(
@@ -528,7 +560,8 @@ public sealed class MqttBackgroundService : BackgroundService
             stateMessage.DeviceId,
             stateMessage.ZoneId,
             reportedState,
-            stateMessage.OccurredAt);
+            stateMessage.OccurredAt,
+            ReadSafety(stateMessage));
 
         var result = await mediator.Send(command);
 
@@ -539,6 +572,20 @@ public sealed class MqttBackgroundService : BackgroundService
             reportedState,
             result.Status);
     }
+
+    // Older firmware sends none of these fields; unknown values are dropped
+    // so the valve state itself is still recorded.
+    private static ZoneSafety? ReadSafety(DeviceStateMessage message) =>
+        message.ZoneState is "Normal" or "LeakDetected" or "Closing"
+            or "Lockout" or "SafeClosed" &&
+        message.LeakStatus is "Unknown" or "Dry" or "Wet" or "Fault" &&
+        message.ActuatorStatus is "Unknown" or "Healthy" or "Fault"
+            ? new ZoneSafety(
+                message.ZoneState,
+                message.LeakStatus,
+                message.ActuatorStatus,
+                message.RecoveryPending)
+            : null;
 
     private async Task HandleDeviceEventAsync(
     string topicDeviceId,

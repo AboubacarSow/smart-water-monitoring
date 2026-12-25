@@ -20,6 +20,10 @@ public class ValveConfiguration : IEntityTypeConfiguration<Valve>
             .HasMaxLength(20)
             .IsRequired();
 
+        builder.Property(x => x.ZoneState).HasMaxLength(20);
+        builder.Property(x => x.LeakStatus).HasMaxLength(20);
+        builder.Property(x => x.ActuatorStatus).HasMaxLength(20);
+
         builder.HasOne<Zone>()
             .WithMany()
             .HasForeignKey(x => x.ZoneId)

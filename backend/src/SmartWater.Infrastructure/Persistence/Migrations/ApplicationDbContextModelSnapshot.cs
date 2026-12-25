@@ -193,6 +193,10 @@ namespace SmartWater.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ActuatorStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -202,6 +206,13 @@ namespace SmartWater.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LastStateChangedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("LeakStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("RecoveryPending")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ReportedState")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -209,6 +220,10 @@ namespace SmartWater.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("ZoneId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ZoneState")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
 
@@ -249,6 +264,13 @@ namespace SmartWater.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("TargetState")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("SetState");
 
                     b.Property<Guid>("ValveId")
                         .HasColumnType("uuid");

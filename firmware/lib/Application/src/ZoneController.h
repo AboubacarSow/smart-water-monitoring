@@ -45,6 +45,10 @@ public:
     );
     CloseRequestResult requestClose(std::uint32_t currentTimeMs = 0);
     ValveState getValveState() const;
+    ZoneState getZoneState() const;
+    LeakStatus getLeakStatus() const;
+    ActuatorStatus getActuatorStatus() const;
+    bool isActuatorRecoveryPending() const;
     FlowVerificationOutcome observeFlowSample(
         std::uint32_t pulseCount,
         std::uint32_t currentTimeMs

@@ -13,4 +13,5 @@ public sealed record ValveCommandDto(
     DateTimeOffset? AcknowledgedAt,
     DateTimeOffset? ExecutedAt,
     DateTimeOffset? FailedAt,
-    string? FailureReason);
+    string? FailureReason,
+    ValveCommandType Type);
