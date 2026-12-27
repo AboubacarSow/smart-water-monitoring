@@ -45,6 +45,16 @@ LeakDebounceFilter zone1LeakDebounceFilter(
 
 bool flowSensorInitialized = false;
 
+enum class FlowSimulationMode {
+    Off,
+    NormalTap,
+    PinholeLeak,
+    PipeBurst
+};
+
+FlowSimulationMode flowSimulationMode = FlowSimulationMode::Off;
+std::uint32_t flowSimulationTick = 0;
+
 std::uint32_t lastFlowMeasurementMs = 0;
 std::uint32_t lastTelemetryPublishMs = 0;
 std::uint32_t lastLeakSensorSampleMs = 0;
@@ -202,6 +212,48 @@ void queueValveStateReportIfChanged(ValveState previousState) {
     }
 }
 
+const char* flowSimulationModeToString(FlowSimulationMode mode) {
+    switch (mode) {
+        case FlowSimulationMode::NormalTap:
+            return "NormalTap (10s @ 4.0 L/min, 20s idle)";
+        case FlowSimulationMode::PinholeLeak:
+            return "PinholeLeak (continuous ~1.07 L/min)";
+        case FlowSimulationMode::PipeBurst:
+            return "PipeBurst (continuous ~18.0 L/min)";
+        case FlowSimulationMode::Off:
+        default:
+            return "Off (real GPIO 27 flow sensor)";
+    }
+}
+
+std::uint32_t nextSimulatedPulseCount() {
+    const std::uint32_t tick = flowSimulationTick++;
+    switch (flowSimulationMode) {
+        case FlowSimulationMode::NormalTap:
+            // 30 pulses/s = 4.0 L/min at 450 pulses/L for 10s, then 20s idle
+            return (tick % 30U) < 10U ? 30U : 0U;
+        case FlowSimulationMode::PinholeLeak:
+            // 8 pulses/s = 1.07 L/min continuous steady pinhole leak
+            return 8U;
+        case FlowSimulationMode::PipeBurst:
+            // 135 pulses/s = 18.0 L/min continuous high-flow burst
+            return 135U;
+        case FlowSimulationMode::Off:
+        default:
+            return 0U;
+    }
+}
+
+void setFlowSimulationMode(FlowSimulationMode mode) {
+    flowSimulationMode = mode;
+    flowSimulationTick = 0;
+    zone1FlowAnomalyMonitor.reset();
+    Serial.printf(
+        "[Sim] Flow simulation -> %s (AI window reset).\n",
+        flowSimulationModeToString(mode)
+    );
+}
+
 void handleSerialValveTestCommands(std::uint32_t currentTimeMs) {
     const ValveState previousValveState = zone1.getValveState();
 
@@ -240,6 +292,14 @@ void handleSerialValveTestCommands(std::uint32_t currentTimeMs) {
                     ? "[Test] Valve closed via serial."
                     : "[Test] Valve failed to close."
             );
+        } else if (command == '1') {
+            setFlowSimulationMode(FlowSimulationMode::NormalTap);
+        } else if (command == '2') {
+            setFlowSimulationMode(FlowSimulationMode::PinholeLeak);
+        } else if (command == '3') {
+            setFlowSimulationMode(FlowSimulationMode::PipeBurst);
+        } else if (command == '0') {
+            setFlowSimulationMode(FlowSimulationMode::Off);
         }
     }
 
@@ -258,7 +318,8 @@ void setup() {
 
     Serial.println("[GPIO] Valve outputs initialized.");
     Serial.println(
-        "[Test] Send 'o' to open or 'c' to close the valve via Serial."
+        "[Test] Serial commands: 'o'=Open, 'c'=Close, "
+        "'1'=Normal flow, '2'=Pinhole leak, '3'=Pipe burst, '0'=Real sensor."
     );
 
     zone1LeakSensor.begin();
@@ -369,8 +430,12 @@ void loop() {
         const std::uint32_t elapsedTimeMs =
             currentTimeMs - lastFlowMeasurementMs;
 
-        const std::uint32_t pulseCount =
+        const std::uint32_t hardwarePulseCount =
             zone1FlowPulseCounter.takePulseCount();
+        const std::uint32_t pulseCount =
+            (flowSimulationMode == FlowSimulationMode::Off)
+                ? hardwarePulseCount
+                : nextSimulatedPulseCount();
 
         const ValveState previousValveState = zone1.getValveState();
         const FlowVerificationOutcome verificationOutcome =
@@ -415,6 +480,45 @@ void loop() {
                 zone1FlowMeasurement.getFlowRateLitersPerMinute(),
                 zone1FlowMeasurement.getTotalVolumeLiters()
             );
+
+            // Run on-device Isolation Forest anomaly detection (advisory only;
+            // does not intervene with valve state or safety lockout).
+            const FlowAnomalyUpdate anomalyUpdate =
+                zone1FlowAnomalyMonitor.observeFlow(
+                    zone1FlowMeasurement.getFlowRateLitersPerMinute(),
+                    currentTimeMs
+                );
+
+            if (anomalyUpdate.evaluated) {
+                Serial.printf(
+                    "[AI] Evaluated window: score=%.3f (thresholds M=%.3f / H=%.3f), "
+                    "consecutive=%u/%u.\n",
+                    anomalyUpdate.score,
+                    zone1IsolationForestModel.getMediumThreshold(),
+                    zone1IsolationForestModel.getHighThreshold(),
+                    static_cast<unsigned>(
+                        zone1FlowAnomalyMonitor.getConsecutiveAnomalies()
+                    ),
+                    static_cast<unsigned>(
+                        HardwareConfig::AiConsecutiveAnomaliesRequired
+                    )
+                );
+            }
+
+            if (anomalyUpdate.anomalyDetected) {
+                const char* severityText =
+                    anomalySeverityToString(anomalyUpdate.severity);
+                Serial.printf(
+                    "[AI] Flow anomaly detected on Zone 1 (score=%.3f, severity=%s). "
+                    "Advisory only; valve state unchanged.\n",
+                    anomalyUpdate.score,
+                    severityText
+                );
+
+                pendingZone1AiAnomalyReport = true;
+                zone1AiAnomalyReportAttempted = false;
+                pendingZone1AiSeverity = anomalyUpdate.severity;
+            }
         }
 
         lastFlowMeasurementMs = currentTimeMs;
