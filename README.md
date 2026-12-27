@@ -386,6 +386,12 @@ still work.
 
 ## Known limitations
 
+- The AI model is trained with a simulated/synthetic dataset by default, not
+  with data collected through experimental testing. It can accept real normal
+  flow readings through the model trainer, but this project does not include a
+  validated experimental dataset or independent model evaluation. The
+  implementation is also a compact custom Python/C++ export pipeline rather
+  than a full machine learning project structure.
 - The firmware controls one zone, although the backend and dashboard support
   several per device.
 - A leak lockout is kept in memory only, so restarting the ESP32 clears it.

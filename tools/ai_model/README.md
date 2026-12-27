@@ -38,3 +38,16 @@ python3 tools/ai_model/train_isolation_forest.py --input-csv path/to/normal_flow
 This regenerates `firmware/lib/Domain/src/IsolationForestModelData.h`, which can
 immediately be tested natively (`pio test -e native`) and flashed to the ESP32
 (`pio run --target upload`).
+
+## Known Limitations
+
+- The default training and validation datasets are simulated/synthetic rather
+  than measurements collected through experimental testing. Real-world
+  normal-flow readings can be supplied with `--input-csv`, but the validation
+  scenarios remain synthetic.
+- The model implementation is a compact custom Python script that exports
+  `constexpr` C++17 data. It does not have the structure of a complete machine
+  learning project: there is no managed dataset pipeline, experiment tracking,
+  cross-validation, or independent test/evaluation framework.
+- The model should therefore be treated as an advisory prototype, not a
+  validated leak-detection system.
